@@ -1,0 +1,226 @@
+{
+ "model_name": "DIVER-1.5 (NP-clean, preliminary)",
+ "description": "Frozen DIVER-1.5 encoder with a linear ridge probe (regularisation selected on the validation split), pretrained only on the 14 Neuroprobe-allowed BrainTreebank sessions.",
+ "author": "Danny Dongyeop Han",
+ "organization": "Seoul National University",
+ "organization_url": "https://snu.ac.kr/",
+ "timestamp": 1796619073,
+ "evaluation_results": {
+  "btbank1_1": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.8939431513562665,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.8878733127856308,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank1_2": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.7585082660515186,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.7498500576701269,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank2_0": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.8315330613959839,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.8407941037446823,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank2_4": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.8857906043303748,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.904121205268811,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank3_0": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.8905099021857265,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.8930080908102886,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank3_1": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.9078377762588289,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.899794941900205,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank4_0": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.7643403040228438,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.7946026147084349,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank4_1": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.7319970414201182,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.6371893491124261,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank7_0": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.7160518053375196,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.7261502234029706,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank7_1": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.6810650887573964,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.6823816568047337,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank10_0": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.8761213928999164,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.8462703093575576,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  },
+  "btbank10_1": {
+   "population": {
+    "one_second_after_onset": {
+     "time_bin_start": 0.0,
+     "time_bin_end": 1.0,
+     "folds": [
+      {
+       "test_roc_auc": 0.8333998100664768,
+       "fold_idx": 0
+      },
+      {
+       "test_roc_auc": 0.8236847103513769,
+       "fold_idx": 1
+      }
+     ]
+    }
+   }
+  }
+ }
+}
