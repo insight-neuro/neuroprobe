@@ -1,0 +1,226 @@
+{
+  "model_name": "MAPA+DIVER-1.5 ensemble",
+  "description": "Equal-weight mean of the linear read-out scores of two frozen pretrained encoders: MAPA (released weights, per-electrode last-layer features; Tang et al. 2026) and DIVER-1.5 (NP-clean, pretrained only on the 14 Neuroprobe-allowed BrainTreebank sessions). Each member uses the closed-form ridge read-out with its penalty chosen on the validation split; the two members' scores are averaged per window. No additional training. Ensembling idea after the MAPA+DIVER-1 entry (Hemmerle 2026).",
+  "author": "Danny Dongyeop Han",
+  "organization": "Seoul National University",
+  "organization_url": "https://snu.ac.kr/",
+  "timestamp": 1796696214,
+  "evaluation_results": {
+    "btbank10_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.8745546116631663,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9187225060865384,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9864058597954086,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9931977054010845,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9932447258706623,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9015182387176995,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_2": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9571225562417062,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9939657064041881,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9702987367167174,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9877955758962624,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_4": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.8896743048807247,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9772107457446475,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9499754448658871,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9541550421616877,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9062725306416726,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9727072296584224,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.8880181394522638,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.8948256585477989,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.9447091522731785,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.907082327617734,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.8067719925185207,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.9180276480361117,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.8938396098905468,
+              "fold_idx": 0
+            },
+            {
+              "test_roc_auc": 0.8952243394376276,
+              "fold_idx": 1
+            }
+          ]
+        }
+      }
+    }
+  }
+}
