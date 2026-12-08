@@ -1,6 +1,6 @@
 {
   "model_name": "MAPA+DIVER-1.5 ensemble",
-  "description": "Equal-weight mean of the linear read-out scores of two frozen pretrained encoders: MAPA (released weights, per-electrode last-layer features; Tang et al. 2026) and DIVER-1.5 (NP-clean, pretrained only on the 14 Neuroprobe-allowed BrainTreebank sessions). Each member uses the closed-form ridge read-out with its penalty chosen on the validation split; the two members' scores are averaged per window. No additional training. Ensembling idea after the MAPA+DIVER-1 entry (Hemmerle 2026).",
+  "description": "Equal-weight late fusion of two frozen pretrained encoders with linear read-outs: MAPA (released weights, per-electrode last-layer features; Tang et al. 2026) and DIVER-1.5 (NP-clean, pretrained only on the 14 Neuroprobe-allowed BrainTreebank sessions). Each member uses the closed-form ridge read-out with its penalty chosen on the validation split; each member's scores are mapped through the empirical CDF of its own validation scores (the calibration of the MAPA+DIVER-1 entry, Hemmerle 2026) and the two are averaged per window. No additional training; the fusion rule was fixed on validation.",
   "author": "Danny Dongyeop Han",
   "organization": "Seoul National University",
   "organization_url": "https://snu.ac.kr/",
@@ -13,11 +13,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.7547830266553819,
+              "test_roc_auc": 0.7582338066727271,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.7041576544099977,
+              "test_roc_auc": 0.6992544643323616,
               "fold_idx": 1
             }
           ]
@@ -31,11 +31,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.8688651348442576,
+              "test_roc_auc": 0.8673108470998819,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.9035923638757407,
+              "test_roc_auc": 0.9029941590127791,
               "fold_idx": 1
             }
           ]
@@ -49,11 +49,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.878540902584036,
+              "test_roc_auc": 0.8762421240713458,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.8779087384930462,
+              "test_roc_auc": 0.8761506953805002,
               "fold_idx": 1
             }
           ]
@@ -67,11 +67,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.9110790675318432,
+              "test_roc_auc": 0.9081063289552053,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.9191822617890766,
+              "test_roc_auc": 0.9166509931768074,
               "fold_idx": 1
             }
           ]
@@ -85,11 +85,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.9096266574715526,
+              "test_roc_auc": 0.9091198812994369,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.8404961181990115,
+              "test_roc_auc": 0.8415775889993,
               "fold_idx": 1
             }
           ]
@@ -103,11 +103,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.8682643177329863,
+              "test_roc_auc": 0.8680579501165062,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.9151280524121501,
+              "test_roc_auc": 0.9148981745608811,
               "fold_idx": 1
             }
           ]
@@ -121,11 +121,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.9015913816703762,
+              "test_roc_auc": 0.8971218248121794,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.8940210860683573,
+              "test_roc_auc": 0.8918712057093298,
               "fold_idx": 1
             }
           ]
@@ -139,11 +139,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.9139838876524247,
+              "test_roc_auc": 0.9122624160162168,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.9193755681640075,
+              "test_roc_auc": 0.9143234799327085,
               "fold_idx": 1
             }
           ]
@@ -157,11 +157,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.7729024943310658,
+              "test_roc_auc": 0.7727947845804989,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.7286961451247167,
+              "test_roc_auc": 0.7264569160997733,
               "fold_idx": 1
             }
           ]
@@ -175,11 +175,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.6770686394365903,
+              "test_roc_auc": 0.6742291255237558,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.699539199398138,
+              "test_roc_auc": 0.6992831990637702,
               "fold_idx": 1
             }
           ]
@@ -193,11 +193,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.5389642957901006,
+              "test_roc_auc": 0.5389068263272834,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.6865981212710155,
+              "test_roc_auc": 0.6876430205949656,
               "fold_idx": 1
             }
           ]
@@ -211,11 +211,11 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "test_roc_auc": 0.6416204298715817,
+              "test_roc_auc": 0.6511995444238948,
               "fold_idx": 0
             },
             {
-              "test_roc_auc": 0.7121302362517371,
+              "test_roc_auc": 0.7114040312215918,
               "fold_idx": 1
             }
           ]
