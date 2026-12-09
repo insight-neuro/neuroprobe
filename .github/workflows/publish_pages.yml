@@ -1,0 +1,63 @@
+name: Publish Neuroprobe to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/publish_pages.yml'
+  # The leaderboard updater pushes with GITHUB_TOKEN, so its commit does not
+  # trigger a second push workflow. Publish once the updater succeeds.
+  workflow_run:
+    workflows: [Update Leaderboard Website]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Stage the public website for the Pages project URL
+        run: |
+          mkdir _site
+          git archive HEAD:website index.html styles.css script.js favicon figures \
+            | tar -x -C _site
+          sed -i -E 's@(href|src)="/(styles\.css|script\.js|favicon/|figures/)@\1="./\2@g' _site/index.html
+          sed -i 's@"/favicon/@"./@g' _site/favicon/site.webmanifest
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
