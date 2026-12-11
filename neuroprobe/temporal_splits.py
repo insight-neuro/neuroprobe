@@ -22,6 +22,8 @@ def temporal_fold_indices(
 ):
     """Select two folds from full candidate windows expressed as raw sample indices.
 
+    Training uses the opposite recording half in each fold. Validation/test
+    divide the held-out halves at 30% and 70% of recording time, respectively.
     ``max_samples`` is a total per-fold budget: half train, quarter validation,
     quarter test, rounded down to complete class sets. ``None`` leaves counts
     uncapped. Empty/missing classes produce an empty split, without moving events
@@ -99,8 +101,8 @@ def temporal_fold_indices(
     result = []
     for fold_idx, (fractions, order) in enumerate(
         (
-            ([0, 0.25, 0.5, 1], ("val", "test", "train")),
-            ([0, 0.5, 0.75, 1], ("train", "val", "test")),
+            ([0, 0.3, 0.5, 1], ("val", "test", "train")),
+            ([0, 0.5, 0.7, 1], ("train", "val", "test")),
         )
     ):
         edges = np.ceil(np.array(fractions) * recording_n_samples).astype(np.int64)

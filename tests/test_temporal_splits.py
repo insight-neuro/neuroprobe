@@ -148,6 +148,30 @@ def test_boundaries_do_not_depend_on_task_or_seed(subject):
     )
 
 
+def test_fixed_30_70_blocks_retain_low_count_splits():
+    starts = np.array([1, 2, 29, 30, 31, 49, 50, 51, 69, 70, 71, 99])
+    folds = temporal_fold_indices(
+        starts,
+        starts + 1,
+        np.arange(len(starts)) % 2,
+        recording_n_samples=100,
+        sampling_rate=1,
+        n_classes=2,
+    )
+    assert [fold["temporal_split"]["blocks_samples"] for fold in folds] == [
+        {"val": [0, 30], "test": [30, 50], "train": [50, 100]},
+        {"train": [0, 50], "val": [50, 70], "test": [70, 100]},
+    ]
+    # Main's minimum-count policy belongs downstream; nonempty sparse splits
+    # remain available here and complete targets may end exactly on a boundary.
+    for fold in folds:
+        for split, indices in fold["indices"].items():
+            assert 0 < len(indices) < 20
+            lo, hi = fold["temporal_split"]["blocks_samples"][split]
+            assert np.all(starts[indices] >= lo)
+            assert np.all(starts[indices] + 1 <= hi)
+
+
 def test_late_balancing_recovers_candidates_and_supports_multiclass(subject):
     # Globally balancing before splitting would discard positive speech candidates.
     ds = BrainTreebankSubjectTrialBenchmarkDataset(
