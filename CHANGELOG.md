@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+### Changed
+- Within-session temporal folds use validation/test cuts at 30% and 70% of
+  recording time, with the training half fixed at 50%. Balancing and tier caps
+  still happen after assigning complete windows to blocks. Minimum-count
+  eligibility remains the responsibility of downstream evaluation.
+
 ## 0.1.8
 
 ### Added
