@@ -19,6 +19,9 @@
 - Convert filtered voltage to contiguous memory before creating a tensor.
 - Use trial 4 as the alternate Full donor for subject 6. Trial 2 is absent.
 - Track partial waveform cache offsets separately for each trial.
+- Respect the selected donor tier for trial and electrode selection, including
+  the 1,000-example Nano budget. Distinguish result paths by regime, tier,
+  label mode and model seed.
 
 ## 0.1.8
 

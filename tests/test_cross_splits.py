@@ -96,6 +96,23 @@ def test_target_only_rounding_and_missing_class():
         temporal_fold_indices(starts, starts + 1, starts % 2, gap_s=101, **params)
 
 
+def test_matching_targets_across_regimes_and_tiers(cross_subjects):
+    kwargs = dict(output_indices=True, gap_s=0, max_samples=31, random_seed=2**32 + 1)
+    (session,) = generate_splits_cross_session(
+        cross_subjects[1], 1, "speech", include_all_other_trials=True, **kwargs
+    )
+    (other,) = generate_splits_cross_subject(
+        cross_subjects, 1, 1, "speech", nano=True, **kwargs
+    )
+    assert [d.trial_id for d in session["train_dataset"].datasets] == [2]
+    assert other["test_dataset"].electrode_labels == ["A1"]
+    assert session["temporal_split"] == other["temporal_split"]
+    for split, size in (("val", 14), ("test", 14)):
+        first, second = session[f"{split}_dataset"], other[f"{split}_dataset"]
+        assert len(first) == size
+        np.testing.assert_array_equal(first.indices, second.indices)
+
+
 def test_full_session_donors_exist():
     from neuroprobe.config import (
         NEUROPROBE_FULL_SUBJECT_TRIALS,
@@ -127,3 +144,19 @@ def test_validation_filter_is_independent_of_test_signal(cross_subjects, tmp_pat
         handle["data/electrode_0"][test_start:] = -1e5
     after = remove_line_noise(validation[-1]["data"].numpy())
     np.testing.assert_array_equal(before, after)
+
+
+def test_nano_limits_donor_samples_even_with_default_lite(cross_subjects, monkeypatch):
+    import neuroprobe.datasets as datasets
+    from examples.eval_utils import subset_electrodes
+
+    monkeypatch.setattr(datasets, "NEUROPROBE_NANO_MAX_SAMPLES", 40)
+    donor = cross_subjects[2]
+    assert subset_electrodes(donor, lite=True, nano=True) == ["A1"]
+    (fold,) = generate_splits_cross_subject(
+        cross_subjects, 1, 1, "speech", nano=True, output_indices=True
+    )
+    train = fold["train_dataset"]
+    assert len(train) == 40
+    assert train.electrode_labels == ["A1"]
+    assert np.bincount(train.get_window_bounds()[2]).tolist() == [20, 20]

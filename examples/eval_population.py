@@ -191,8 +191,7 @@ for eval_name in eval_names:
         if verbose: log("Loading the training subject...", priority=0)
         train_subject_id = neuroprobe_config.DS_DM_TRAIN_SUBJECT_ID
         train_subject = BrainTreebankSubject(train_subject_id, allow_corrupted=False, cache=True, dtype=torch.float32)
-        train_subject_electrodes = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[train_subject.subject_identifier] if lite else train_subject.electrode_labels
-        train_subject.set_electrode_subset(train_subject_electrodes)
+        subset_electrodes(train_subject, lite=lite, nano=nano)
         all_subjects = {
             subject_id: subject,
             train_subject_id: train_subject,
