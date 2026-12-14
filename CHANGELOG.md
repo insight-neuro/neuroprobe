@@ -15,6 +15,9 @@
 - Example result directories include the package version and temporal settings.
   Recompute scores for 0.2.0 and keep historical results separate.
 
+### Fixed
+- Convert filtered voltage to contiguous memory before creating a tensor.
+
 ## 0.1.8
 
 ### Added
