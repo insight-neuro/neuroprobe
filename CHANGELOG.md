@@ -3,6 +3,9 @@
 ## 0.2.0 (unreleased)
 
 ### Changed
+- Cross-session and cross-subject evaluation divide the target recording at
+  its midpoint. Complete windows and context must fit on either side of the
+  optional gap before each half is balanced. Donors keep a separate budget.
 - Within-session temporal folds use validation/test cuts at 30% and 70% of
   recording time, with the training half fixed at 50%. Balancing and tier caps
   still happen after assigning complete windows to blocks. Minimum-count

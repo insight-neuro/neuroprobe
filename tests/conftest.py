@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 
 import pytest
 
@@ -76,3 +77,40 @@ def subject(tmp_path, monkeypatch):
     yield obj
     for handle in obj.h5_files.values():
         handle.close()
+
+
+@pytest.fixture
+def cross_subjects(subject, tmp_path, monkeypatch):
+    """A Lite target plus another session and the default cross-subject donor."""
+    import pandas as pd
+    import neuroprobe.datasets as dataset_module
+    from neuroprobe import BrainTreebankSubject
+
+    for directory in ("localization", "electrode_labels"):
+        shutil.copytree(tmp_path / directory / "sub_1", tmp_path / directory / "sub_2")
+    coords = tmp_path / "localization/elec_coords_full.csv"
+    frame = pd.read_csv(coords)
+    pd.concat([frame, frame.assign(Subject="sub_2")]).to_csv(coords, index=False)
+    for sid, trial in [(1, 2), (2, 4)]:
+        shutil.copyfile(
+            tmp_path / "sub_1_trial001.h5", tmp_path / f"sub_{sid}_trial{trial:03}.h5"
+        )
+        for kind in ("words", "nonverbal"):
+            source = tmp_path / f"alignment/subject1_trial1_{kind}_df.csv"
+            # Keep donor windows away from the recording edges.
+            rows = pd.read_csv(source)
+            rows[rows.est_idx.between(2 * 2048, 98 * 2048)].to_csv(
+                source.with_name(f"subject{sid}_trial{trial}_{kind}_df.csv"),
+                index=False,
+            )
+        monkeypatch.setitem(
+            dataset_module.BRAINTREEBANK_SUBJECT_TRIAL_MOVIE_NAME_MAPPING,
+            f"btbank{sid}_{trial}",
+            "movie",
+        )
+    monkeypatch.setitem(
+        dataset_module.NEUROPROBE_LITE_ELECTRODES, "btbank2", ["A1", "A2"]
+    )
+    monkeypatch.setitem(dataset_module.NEUROPROBE_NANO_ELECTRODES, "btbank2", ["A1"])
+    donor = BrainTreebankSubject(2, allow_corrupted=True, cache=True)
+    return {1: subject, 2: donor}
