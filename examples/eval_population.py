@@ -213,36 +213,32 @@ for eval_name in eval_names:
 
         # Loop over all folds
         for fold_idx, fold in enumerate(folds):
-            train_dataset = fold["train_dataset"]
-            test_dataset = fold["test_dataset"]
             if "temporal_split" in fold and any(len(fold[f"{split}_dataset"]) == 0 for split in ("train", "val", "test")):
                 bin_results["folds"].append({"fold_idx": fold_idx, "status": "skipped",
                                               "skip_reason": "insufficient_class_support",
                                               "temporal_split": fold["temporal_split"]})
                 continue
 
-
             log(f"Fold {fold_idx+1}, Bin {bin_start}-{bin_end}")
             log("Preparing and preprocessing data...", priority=2, indent=1)
 
-            # Convert PyTorch dataset to numpy arrays for scikit-learn
-            X_train = np.concatenate([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0), train_subject.electrode_labels, preprocess_type, preprocess_parameters).float().numpy() for item in train_dataset], axis=0)
-            y_train = np.array([item[1] for item in train_dataset])
-            X_test = np.concatenate([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0), subject.electrode_labels, preprocess_type, preprocess_parameters).float().numpy() for item in test_dataset], axis=0)
-            y_test = np.array([item[1] for item in test_dataset])
-            gc.collect()  # Collect after creating large arrays
+            X_train, y_train, X_heldout, y_heldout = prepare_fold_examples(
+                fold, train_subject.electrode_labels, subject.electrode_labels,
+                slice(data_idx_from, data_idx_to), preprocess_parameters,
+                include_validation=classifier_type == "mlp",
+            )
 
             if splits_type == "CrossSubject":
                 if verbose: log("Combining regions...", priority=2, indent=1)
                 regions_train = get_region_labels(train_subject)
                 regions_test = get_region_labels(subject)
-                X_train, X_test, common_regions = combine_regions(X_train, X_test, regions_train, regions_test)
+                X_train, X_heldout, common_regions = combine_regions(X_train, X_heldout, regions_train, regions_test)
 
             # Flatten the data after preprocessing in-place
             original_X_train_shape = X_train.shape
-            original_X_test_shape = X_test.shape
+            original_X_test_shape = X_heldout.shape
             X_train = X_train.reshape(X_train.shape[0], -1) # N_items, N_features
-            X_test = X_test.reshape(X_test.shape[0], -1) # N_items, N_features
+            X_heldout = X_heldout.reshape(X_heldout.shape[0], -1) # N_items, N_features
 
             if 'projection' in preprocess_type:
                 if preprocess_parameters['projection']['method'] == 'pca':
@@ -250,24 +246,27 @@ for eval_name in eval_names:
                     if verbose: log(f"Performing PCA with {preprocess_parameters['projection']['dim']} components...", priority=2, indent=1)
                     pca = PCA(n_components=preprocess_parameters['projection']['dim'], random_state=seed)
                     X_train = pca.fit_transform(X_train)
-                    X_test = pca.transform(X_test)
+                    X_heldout = pca.transform(X_heldout)
                 elif preprocess_parameters['projection']['method'] == 'random':
                     if verbose: log(f"Performing random projection with {preprocess_parameters['projection']['dim']} components...", priority=2, indent=1)
                     random_weights = np.random.randn(X_train.shape[1], preprocess_parameters['projection']['dim'])
                     X_train = X_train @ random_weights
-                    X_test = X_test @ random_weights
+                    X_heldout = X_heldout @ random_weights
 
             log(f"Standardizing data...", priority=2, indent=1)
 
             # Standardize the data in-place
             scaler = StandardScaler(copy=False)
             X_train = scaler.fit_transform(X_train)
-            X_test = scaler.transform(X_test)
+            X_heldout = scaler.transform(X_heldout)
             gc.collect()  # Collect after standardization
 
             log(f"Training model...", priority=2, indent=1)
 
-            # Train logistic regression
+            n_test = len(fold["test_dataset"])
+            X_test, y_test = X_heldout[:n_test], y_heldout[:n_test]
+
+            # Train the classifier
             if classifier_type == 'linear':
                 clf = LogisticRegression(random_state=seed, max_iter=10000, tol=1e-3)
                 clf.fit(X_train, y_train)
@@ -282,10 +281,8 @@ for eval_name in eval_names:
                 clf = TransformerClassifier(random_state=seed)
                 clf.fit(X_train, y_train)
             elif classifier_type == 'mlp':
-                X_train = X_train.reshape(original_X_train_shape)
-                X_test = X_test.reshape(original_X_test_shape)
                 clf = MLPClassifier(random_state=seed)
-                clf.fit(X_train, y_train, X_val=X_test, y_val=y_test)
+                clf.fit(X_train, y_train, X_val=X_heldout[n_test:], y_val=y_heldout[n_test:])
 
             torch.cuda.empty_cache()
             gc.collect()
@@ -336,7 +333,7 @@ for eval_name in eval_names:
             bin_results["folds"].append(fold_result)
             
             # Clean up variables no longer needed
-            del X_train, y_train, X_test, y_test, train_probs, test_probs
+            del X_train, y_train, X_heldout, y_heldout, X_test, y_test, train_probs, test_probs
             del y_test_filtered, test_probs_filtered, y_test_onehot, y_train_onehot
             del clf, scaler
             gc.collect()  # Collect after cleanup

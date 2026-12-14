@@ -24,6 +24,8 @@
   label mode and model seed.
 - Preserve the entire selected single-electrode waveform and save multiple
   tasks under the same output root.
+- Use validation windows for MLP early stopping. Score multiclass predictions
+  with macro one-vs-rest AUROC. Without validation, fit for the full budget.
 
 ## 0.1.8
 
