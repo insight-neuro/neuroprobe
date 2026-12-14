@@ -17,14 +17,17 @@ def temporal_fold_indices(
     gap_s=0.0,
     random_seed=42,
     max_samples=None,
+    target_only=False,
 ):
-    """Select two folds from full candidate windows expressed as raw sample indices.
+    """Select recording-time folds from full candidate windows expressed as raw sample indices.
 
     Training uses the opposite recording half in each fold. Validation/test
     divide the held-out halves at 30% and 70% of recording time, respectively.
     ``max_samples`` is a total per-fold budget: half train, quarter validation,
     quarter test, rounded down to complete class sets. ``None`` leaves counts
-    uncapped. Empty/missing classes produce an empty split, without moving events
+    uncapped. With target_only=True, training comes from another recording:
+    return one validation/test fold with a midpoint cut and half the budget
+    per split. Empty/missing classes produce an empty split, without moving events
     across blocks or silently dropping fold IDs. Bounds are half-open.
     """
     for name, value in (
@@ -96,28 +99,31 @@ def temporal_fold_indices(
         else int(np.ceil((context_width_s * sampling_rate - widths[0]) / 2))
     )
     gap_samples = int(np.ceil(gap_s * sampling_rate))
+    if not isinstance(target_only, bool):
+        raise TypeError("target_only must be a bool")
+    layouts = (
+        ([0, 0.3, 0.5, 1], ("val", "test", "train")),
+        ([0, 0.5, 0.7, 1], ("train", "val", "test")),
+    )
+    if target_only:
+        layouts = (([0, 0.5, 1], ("val", "test")),)
     result = []
-    for fold_idx, (fractions, order) in enumerate(
-        (
-            ([0, 0.3, 0.5, 1], ("val", "test", "train")),
-            ([0, 0.5, 0.7, 1], ("train", "val", "test")),
-        )
-    ):
+    for fold_idx, (fractions, order) in enumerate(layouts):
         edges = np.ceil(np.array(fractions) * recording_n_samples).astype(np.int64)
         blocks, indices, eligible_counts, counts = {}, {}, {}, {}
         caps = dict.fromkeys(order)
         if max_samples is not None:
             # Preserve historical twofold remainder allocation and split order.
             total = (int(max_samples) // n_classes) * n_classes
-            heldout = (total + 1) // 2 if fold_idx == 0 else total // 2
-            caps.update(
-                train=total - heldout,
-                val=heldout // 2,
-                test=heldout - heldout // 2,
-            )
+            heldout = total
+            if not target_only:
+                heldout = (total + 1) // 2 if fold_idx == 0 else total // 2
+                caps["train"] = total - heldout
+            caps["val"] = heldout // 2
+            caps["test"] = heldout - caps["val"]
         for position, split in enumerate(order):
             lo = int(edges[position] + ((gap_samples + 1) // 2 if position else 0))
-            hi = int(edges[position + 1] - (gap_samples // 2 if position < 2 else 0))
+            hi = int(edges[position + 1] - (gap_samples // 2 if position + 1 < len(order) else 0))
             if hi <= lo:
                 raise ValueError("gap_s removes an entire temporal block")
             blocks[split] = [lo, hi]
