@@ -34,23 +34,21 @@ def log(message, priority=0, indent=0):
 
 
 def temporal_result_suffix(args, start_s, end_s, tier):
-    suffix = (
+    return (
         f"_neuroprobe{neuroprobe_version}_temporal_context{args.temporal_context_width_s}"
         f"_gap{args.temporal_gap_s}_splitseed{args.split_seed}_target{start_s}_{end_s}"
+        f"_{args.split_type}_{tier}_binary{args.binary_tasks}_seed{args.seed}"
     )
-    if args.split_type != "WithinSession":
-        suffix += f"_{args.split_type}_{tier}_binary{args.binary_tasks}_seed{args.seed}"
-    return suffix
 
 
 ############## ELECTRODE SUBSET ###############
 
 def subset_electrodes(subject, lite=False, nano=False):
     all_electrode_labels = subject.electrode_labels
-    if lite:
-        all_electrode_labels = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[subject.subject_identifier]
-    elif nano:
+    if nano:
         all_electrode_labels = neuroprobe_config.NEUROPROBE_NANO_ELECTRODES[subject.subject_identifier]
+    elif lite:
+        all_electrode_labels = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[subject.subject_identifier]
     subject.set_electrode_subset(all_electrode_labels)  # Use all electrodes
     return all_electrode_labels
 

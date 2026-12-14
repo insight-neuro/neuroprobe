@@ -53,7 +53,7 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
             - temporal_split (dict): Target validation/test bounds and counts
     """
     if include_all_train_subjects:
-        trials = NEUROPROBE_LITE_SUBJECT_TRIALS
+        trials = NEUROPROBE_NANO_SUBJECT_TRIALS if nano else NEUROPROBE_LITE_SUBJECT_TRIALS
         train_subject_trials = [(subject, trial) for subject, trial in trials if subject != test_subject_id]
     else:
         train_subject_trials = [(DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID)]
@@ -120,7 +120,7 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
     trials = (
         [trial for subject, trial in NEUROPROBE_LITE_SUBJECT_TRIALS
          if subject == test_subject.subject_id]
-        if lite and not include_all_other_trials else NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id]
+        if lite else NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id]
     )
     donors = [trial for trial in trials if trial != test_trial_id]
     if not donors:

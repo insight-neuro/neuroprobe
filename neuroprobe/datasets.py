@@ -268,10 +268,10 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             # Deferred temporal selection owns its RNG; retain legacy draws here only.
             self.rng = np.random.RandomState(random_seed)
             n_samples_each = min([len(self.label_indices[label]) for label in self.label_indices])
-            if self.lite:
-                n_samples_each = min(n_samples_each, NEUROPROBE_LITE_MAX_SAMPLES//self.n_classes)
-            elif self.nano:
+            if self.nano:
                 n_samples_each = min(n_samples_each, NEUROPROBE_NANO_MAX_SAMPLES//self.n_classes)
+            elif self.lite:
+                n_samples_each = min(n_samples_each, NEUROPROBE_LITE_MAX_SAMPLES//self.n_classes)
             for label in list(self.label_indices.keys()):
                 self.label_indices[label] = np.sort(self.rng.choice(self.label_indices[label], size=n_samples_each, replace=False))
                 if self.max_samples is not None: # if max_samples is set, we need to truncate the indices to the max_samples
