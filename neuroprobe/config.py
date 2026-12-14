@@ -97,13 +97,13 @@ NEUROPROBE_FULL_SUBJECT_TRIALS = [ # structured as (subject_id, trial_id)
     (9, 0), 
     (10, 0), (10, 1)
 ]
-NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT = { # structured as subject_id: [longest_trial_id, second_longest_trial_id]
+NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT = { # subject_id: trials in donor preference order
     1: [0, 1],
     2: [4, 6],
     3: [2, 1],
     4: [2, 1],
     5: [0],
-    6: [0, 2],
+    6: [0, 4],  # Keep the original first donor. Trial 2 is absent, 4 is the longest alternative.
     7: [1, 0],
     8: [0], 
     9: [0],

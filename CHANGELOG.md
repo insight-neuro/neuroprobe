@@ -17,6 +17,7 @@
 
 ### Fixed
 - Convert filtered voltage to contiguous memory before creating a tensor.
+- Use trial 4 as the alternate Full donor for subject 6. Trial 2 is absent.
 
 ## 0.1.8
 

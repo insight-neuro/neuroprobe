@@ -79,6 +79,18 @@ def test_target_only_rounding_and_missing_class():
         temporal_fold_indices(starts, starts + 1, starts % 2, gap_s=101, **params)
 
 
+def test_full_session_donors_exist():
+    from neuroprobe.config import (
+        NEUROPROBE_FULL_SUBJECT_TRIALS,
+        NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT,
+    )
+
+    for subject, trials in NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT.items():
+        assert all(
+            (subject, trial) in NEUROPROBE_FULL_SUBJECT_TRIALS for trial in trials
+        )
+
+
 def test_cross_subject_rejects_training_subject(cross_subjects):
     with pytest.raises(ValueError, match="different donor subject"):
         generate_splits_cross_subject(cross_subjects, 2, 4, "speech")
