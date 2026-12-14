@@ -103,14 +103,19 @@ splits = generate_splits_cross_session(test_subject=subject, test_trial_id=2,
                                        eval_name="gpt2_surprisal", output_indices=False)
 print(splits[0])
 ```
-will give the following output:
-```python
-{
-    "train_dataset": BrainTreebankSubjectTrialBenchmarkDataset,
-    "val_dataset": BrainTreebankSubjectTrialBenchmarkDataset,
-    "test_dataset": BrainTreebankSubjectTrialBenchmarkDataset
-}
-```
+In Neuroprobe 0.2.0, cross-session and cross-subject evaluation split the target
+recording at 50% of its duration. Validation uses the earlier half and test uses
+the later half. Each fold includes `train_dataset`, `val_dataset`, `test_dataset`
+and `temporal_split` with the exact target bounds and class counts.
+Set `gap_s` for an additional blank interval (default zero) and `context_width_s`
+for centered preprocessing support. A window and its full requested context
+must fit inside one block. Each half is balanced separately. Donor recordings
+keep their own training budgets. Within-session folds retain the 30% and 70%
+cuts with the opposite half reserved for training.
+
+The example scripts accept `--temporal-gap-s`, `--temporal-context-width-s` and
+`--split-seed`. The split seed controls block balancing independently of the
+model seed. Keep results from the earlier index-based splits separate.
 
 ### Evaluation Example
 

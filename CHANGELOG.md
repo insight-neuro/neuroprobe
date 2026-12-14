@@ -12,6 +12,8 @@
   eligibility remains the responsibility of downstream evaluation.
 - Split metadata records recording bounds, support/gap settings and selection
   counts. Downstream preparation owns its prepared-data release identity.
+- Example result directories include the package version and temporal settings.
+  Recompute scores for 0.2.0 and keep historical results separate.
 
 ## 0.1.8
 
