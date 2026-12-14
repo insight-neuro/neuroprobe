@@ -204,36 +204,33 @@ for eval_name in eval_names:
 
             # Loop over all folds
             for fold_idx, fold in enumerate(folds):
-                train_dataset = fold["train_dataset"]
-                test_dataset = fold["test_dataset"]
                 if "temporal_split" in fold and any(len(fold[f"{split}_dataset"]) == 0 for split in ("train", "val", "test")):
                     bin_results["folds"].append({"fold_idx": fold_idx, "status": "skipped",
                                                   "skip_reason": "insufficient_class_support",
                                                   "temporal_split": fold["temporal_split"]})
                     continue
 
-
-                # Convert PyTorch dataset to numpy arrays for scikit-learn - now using proper preprocess_parameters
-                X_train = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0).float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in train_dataset])
-                y_train = np.array([item[1] for item in train_dataset])
-                X_test = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0).float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in test_dataset])
-                y_test = np.array([item[1] for item in test_dataset])
-
-                X_train = X_train[:, 0, subject.electrode_labels.index(electrode_label)]
-                X_test = X_test[:, 0, subject.electrode_labels.index(electrode_label)]
+                X_train, y_train, X_heldout, y_heldout = prepare_fold_examples(
+                    fold, subject.electrode_labels, subject.electrode_labels,
+                    slice(data_idx_from, data_idx_to), preprocess_parameters,
+                    include_validation=classifier_type == "mlp", electrode=electrode_label,
+                )
 
                 # Flatten the data after preprocessing
                 original_X_train_shape = X_train.shape
-                original_X_test_shape = X_test.shape
+                original_X_test_shape = X_heldout.shape
                 X_train = X_train.reshape(X_train.shape[0], -1)
-                X_test = X_test.reshape(X_test.shape[0], -1)
+                X_heldout = X_heldout.reshape(X_heldout.shape[0], -1)
 
                 # Standardize the data
                 scaler = StandardScaler()
                 X_train = scaler.fit_transform(X_train)
-                X_test = scaler.transform(X_test)
+                X_heldout = scaler.transform(X_heldout)
 
-                # Train logistic regression
+                n_test = len(fold["test_dataset"])
+                X_test, y_test = X_heldout[:n_test], y_heldout[:n_test]
+
+                # Train the classifier
                 if classifier_type == 'linear':
                     clf = LogisticRegression(random_state=seed, max_iter=10000, tol=1e-3)
                 elif classifier_type == 'cnn':
@@ -245,12 +242,13 @@ for eval_name in eval_names:
                     X_test = X_test.reshape(original_X_test_shape)
                     clf = TransformerClassifier(random_state=seed)
                 elif classifier_type == 'mlp':
-                    X_train = X_train.reshape(original_X_train_shape)
-                    X_test = X_test.reshape(original_X_test_shape)
                     clf = MLPClassifier(random_state=seed)
                 else:
                     raise ValueError(f"Invalid classifier type: {classifier_type}")
-                clf.fit(X_train, y_train)
+                if classifier_type == 'mlp':
+                    clf.fit(X_train, y_train, X_val=X_heldout[n_test:], y_val=y_heldout[n_test:])
+                else:
+                    clf.fit(X_train, y_train)
 
                 # Evaluate model
                 train_accuracy = clf.score(X_train, y_train)
