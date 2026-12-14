@@ -1,4 +1,5 @@
 import neuroprobe.config as neuroprobe_config
+from neuroprobe import __version__ as neuroprobe_version
 
 from sklearn.metrics import roc_auc_score
 import torch, numpy as np
@@ -30,6 +31,16 @@ def log(message, priority=0, indent=0):
     process = psutil.Process()
     ram_usage = process.memory_info().rss / 1024**3
     print(f"[{current_time} gpu {gpu_memory_reserved:04.1f}G ram {ram_usage:05.1f}G] {' '*4*indent}{message}")
+
+
+def temporal_result_suffix(args, start_s, end_s, tier):
+    suffix = (
+        f"_neuroprobe{neuroprobe_version}_temporal_context{args.temporal_context_width_s}"
+        f"_gap{args.temporal_gap_s}_splitseed{args.split_seed}_target{start_s}_{end_s}"
+    )
+    if args.split_type != "WithinSession":
+        suffix += f"_{args.split_type}_{tier}_binary{args.binary_tasks}_seed{args.seed}"
+    return suffix
 
 
 ############## ELECTRODE SUBSET ###############

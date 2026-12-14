@@ -1,5 +1,8 @@
 import json
 import os
+import runpy
+import sys
+from pathlib import Path
 
 import h5py
 import numpy as np
@@ -8,6 +11,7 @@ import torch
 
 os.environ.setdefault("ROOT_DIR_BRAINTREEBANK", "/tmp")
 
+import neuroprobe.braintreebank_subject as subject_module
 from neuroprobe import BrainTreebankSubjectTrialBenchmarkDataset
 from neuroprobe.temporal_splits import temporal_fold_indices
 from neuroprobe.train_test_splits import generate_splits_within_session
@@ -339,3 +343,63 @@ def test_public_temporal_generator_accepts_large_selection_seed(subject):
             np.testing.assert_array_equal(selected, repeat[f"{split}_dataset"].indices)
     assert subject.neural_data_cache == {}
     assert subject.h5_files == {}
+
+
+@pytest.mark.parametrize("example", ["eval_population", "eval_single_electrode"])
+def test_examples_separate_unversioned_results_and_resume_matching_results(
+    subject, tmp_path, monkeypatch, example
+):
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    monkeypatch.syspath_prepend(str(examples))
+    monkeypatch.setattr(subject_module, "BrainTreebankSubject", lambda *a, **k: subject)
+    single = example == "eval_single_electrode"
+    suffix = "_single_electrode" if single else ""
+    old_directory = tmp_path / ("linear_voltage" + suffix)
+    old_directory.mkdir()
+    filename = f"{'electrode' if single else 'population'}_btbank1_1_speech.json"
+    old_path = old_directory / filename
+    old_path.write_text(
+        json.dumps({"evaluation_results": {"btbank1_1": {"electrode": {"A1": {}}}}})
+    )
+    old_bytes = old_path.read_bytes()
+    arguments = [
+        example,
+        "--subject_id",
+        "1",
+        "--trial_id",
+        "1",
+        "--eval_name",
+        "speech",
+        "--split_type",
+        "WithinSession",
+        "--only_1second",
+        "--preprocess.type",
+        "none",
+        "--save_dir",
+        str(tmp_path),
+    ]
+    arguments += ["--electrodes", "A1"] if single else ["--full"]
+    monkeypatch.setattr(sys, "argv", arguments)
+    runpy.run_path(str(examples / f"{example}.py"), run_name="__main__")
+
+    current = list(tmp_path.glob(f"*_neuroprobe0.2.0_temporal_*{suffix}/{filename}"))
+    assert len(current) == 1
+    assert "_cuts" not in current[0].parent.name
+    assert "shared-temporal" not in current[0].parent.name
+    result = json.loads(current[0].read_text())["evaluation_results"]["btbank1_1"]
+    scores = result["electrode"]["A1"] if single else result["population"]
+    folds = scores["one_second_after_onset"]["folds"]
+    assert [fold["temporal_split"]["blocks_samples"]["val"] for fold in folds] == [
+        [0, 30 * 2048],
+        [50 * 2048, 70 * 2048],
+    ]
+    assert all(np.isfinite(fold["test_roc_auc"]) for fold in folds)
+    current_bytes = current[0].read_bytes()
+
+    def unexpected_read(*args, **kwargs):
+        raise AssertionError("Matching results must resume without loading waveforms")
+
+    monkeypatch.setattr(subject, "load_neural_data", unexpected_read)
+    runpy.run_path(str(examples / f"{example}.py"), run_name="__main__")
+    assert current[0].read_bytes() == current_bytes
+    assert old_path.read_bytes() == old_bytes
