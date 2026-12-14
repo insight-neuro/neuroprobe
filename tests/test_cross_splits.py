@@ -57,6 +57,23 @@ def test_midpoint_and_donor_selection(cross_subjects, mode):
     assert not target.neural_data_cache and not donor.neural_data_cache
 
 
+def test_cross_session_alternating_partial_waveform_caches(cross_subjects):
+    subject = cross_subjects[1]
+    (fold,) = generate_splits_cross_session(subject, 1, "speech", max_samples=40)
+    for split in ("val", "train", "test", "train", "val"):
+        ds = fold[f"{split}_dataset"]
+        base, index = (ds, 0) if split == "train" else (ds.dataset, ds.indices[0])
+        start, end = base.__getitem__(index, force_output_indices=True)["data"]
+        expected = torch.arange(start, end, dtype=torch.float32)
+        torch.testing.assert_close(ds[0]["data"][0], expected)
+        torch.testing.assert_close(
+            subject.get_electrode_data("A1", base.trial_id, start, end), expected
+        )
+    subject.clear_neural_data_cache(2)
+    assert set(subject.neural_data_cache) == {1}
+    torch.testing.assert_close(fold["val_dataset"][0]["data"][0], expected)
+
+
 def test_target_only_rounding_and_missing_class():
     starts = np.array([0, 48, 49, 50, 51, 52, 53, 100])
     params = dict(
