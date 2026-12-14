@@ -58,7 +58,7 @@ eval_names = args.eval_name.split(',') if ',' in args.eval_name else [args.eval_
 subject_id = args.subject_id
 trial_id = args.trial_id 
 verbose = bool(args.verbose)
-save_dir = args.save_dir
+root_save_dir = args.save_dir
 only_1second = bool(args.only_1second)
 electrodes = args.electrodes.split(',') if ',' in args.electrodes else [args.electrodes]
 seed = args.seed
@@ -137,7 +137,10 @@ for eval_name in eval_names:
         args, bins_start_before_word_onset_seconds, bins_end_after_word_onset_seconds, tier
     )
 
-    save_dir = f"{save_dir}/{classifier_type}_{preprocess_suffix}_single_electrode"
+    # Earlier untransformed single-electrode runs indexed a time point as a channel.
+    if splits_type == "WithinSession" and "stft" not in preprocess_type:
+        preprocess_suffix += "_channel"
+    save_dir = f"{root_save_dir}/{classifier_type}_{preprocess_suffix}_single_electrode"
     os.makedirs(save_dir, exist_ok=True)
     filename = f"electrode_{subject.subject_identifier}_{trial_id}_{eval_name}.json"
     
@@ -211,9 +214,9 @@ for eval_name in eval_names:
 
 
                 # Convert PyTorch dataset to numpy arrays for scikit-learn - now using proper preprocess_parameters
-                X_train = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in train_dataset])
+                X_train = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0).float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in train_dataset])
                 y_train = np.array([item[1] for item in train_dataset])
-                X_test = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in test_dataset])
+                X_test = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0).float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in test_dataset])
                 y_test = np.array([item[1] for item in test_dataset])
 
                 X_train = X_train[:, 0, subject.electrode_labels.index(electrode_label)]

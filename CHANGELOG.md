@@ -22,6 +22,8 @@
 - Respect the selected donor tier for trial and electrode selection, including
   the 1,000-example Nano budget. Distinguish result paths by regime, tier,
   label mode and model seed.
+- Preserve the entire selected single-electrode waveform and save multiple
+  tasks under the same output root.
 
 ## 0.1.8
 

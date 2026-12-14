@@ -353,6 +353,16 @@ def test_examples_separate_unversioned_results_and_resume_matching_results(
     monkeypatch.syspath_prepend(str(examples))
     monkeypatch.setattr(subject_module, "BrainTreebankSubject", lambda *a, **k: subject)
     single = example == "eval_single_electrode"
+    if single:
+        from sklearn.linear_model import LogisticRegression
+
+        original_fit = LogisticRegression.fit
+
+        def check_channel_shape(model, x, y):
+            assert x.shape[1] == 2048
+            return original_fit(model, x, y)
+
+        monkeypatch.setattr(LogisticRegression, "fit", check_channel_shape)
     suffix = "_single_electrode" if single else ""
     old_directory = tmp_path / ("linear_voltage" + suffix)
     old_directory.mkdir()
@@ -369,7 +379,7 @@ def test_examples_separate_unversioned_results_and_resume_matching_results(
         "--trial_id",
         "1",
         "--eval_name",
-        "speech",
+        "speech,onset" if single else "speech",
         "--split_type",
         "WithinSession",
         "--only_1second",
@@ -384,6 +394,8 @@ def test_examples_separate_unversioned_results_and_resume_matching_results(
 
     current = list(tmp_path.glob(f"*_neuroprobe0.2.0_temporal_*{suffix}/{filename}"))
     assert len(current) == 1
+    if single:
+        assert (current[0].parent / "electrode_btbank1_1_onset.json").is_file()
     assert "_cuts" not in current[0].parent.name
     assert "shared-temporal" not in current[0].parent.name
     result = json.loads(current[0].read_text())["evaluation_results"]["btbank1_1"]
