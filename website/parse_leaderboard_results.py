@@ -6,38 +6,98 @@ scores, ranks models, and updates the index.html file with the generated tables.
 """
 
 import json
-import os
-import glob
-from pathlib import Path
-from datetime import datetime
-from typing import Dict, List, Tuple, Any
 import statistics
+from datetime import datetime, timezone
+from html import escape
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
 
-# Task mapping from the SUBMIT.md documentation
-NEUROPROBE_TASKS_MAPPING = {
-    'onset': 'Sentence Onset',
-    'speech': 'Speech',
-    'volume': 'Volume', 
-    'delta_volume': 'Delta Volume',
-    'pitch': 'Voice Pitch',
-    'word_index': 'Word Position',
-    'word_gap': 'Inter-word Gap',
-    'gpt2_surprisal': 'GPT-2 Surprisal',
-    'word_head_pos': 'Head Word Position',
-    'word_part_speech': 'Part of Speech',
-    'word_length': 'Word Length',
-    'global_flow': 'Global Optical Flow',
-    'local_flow': 'Local Optical Flow',
-    'frame_brightness': 'Frame Brightness',
-    'face_num': 'Number of Faces',
-}
+WEBSITE = Path(__file__).resolve().parent
+SPLITS = ("Within-Session", "Cross-Session", "Cross-Subject")
+# Each column is (submission key, full label, line-broken heading, compact heading).
+TASK_GROUPS = (
+    (
+        ("onset", "Sentence Onset", "Sentence<br>onset", "Sent.<br>onset"),
+        ("speech", "Speech", "Speech", ""),
+        ("word_index", "Word Position", "Word<br>position", ""),
+        ("word_gap", "Inter-word Gap", "Inter-word<br>gap", "Word<br>gap"),
+        ("gpt2_surprisal", "GPT-2 Surprisal", "GPT-2<br>surprisal", ""),
+        ("word_head_pos", "Head Word Position", "Head<br>position", ""),
+        ("word_part_speech", "Part of Speech", "Part of<br>speech", ""),
+        ("word_length", "Word Length", "Word<br>length", ""),
+    ),
+    (
+        ("volume", "Volume", "Volume", ""),
+        ("delta_volume", "Delta Volume", "Delta<br>volume", ""),
+        ("pitch", "Voice Pitch", "Voice<br>pitch", ""),
+    ),
+    (
+        ("global_flow", "Global Optical Flow", "Global<br>flow", ""),
+        ("local_flow", "Local Optical Flow", "Local<br>flow", ""),
+        ("frame_brightness", "Frame Brightness", "Frame<br>brightness", "Frame<br>bright."),
+        ("face_num", "Number of Faces", "Face<br>count", ""),
+    ),
+)
+
+
+def task_columns():
+    for group in TASK_GROUPS:
+        for task in group:
+            end = task == group[-1] and group != TASK_GROUPS[-1]
+            yield (*task, " end" if end else "")
+
+
+def task_headers():
+    for key, title, label, compact, boundary in task_columns():
+        if compact:
+            label = (
+                f'<span class="full-label">{label}</span>'
+                f'<span class="short-label">{compact}</span>'
+            )
+        yield f'<th class="task{boundary}" scope="col" data-task="{key}" title="{title}">{label}</th>'
+
+
+def submission_link(url):
+    """Allow web links and the bare domains used by some older submissions."""
+    url = (url or "").strip()
+    if not url or any(c.isspace() for c in url):
+        return None
+    if "://" not in url:
+        url = "https://" + url
+    try:
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or "." not in (parts.hostname or ""):
+            return None
+        if parts.username is not None or parts.password is not None:
+            return None
+    except ValueError:
+        return None
+    return parts
+
+
+def author_cell(metadata):
+    author = escape(metadata["author"])
+    org = escape(metadata["organization"])
+    link = submission_link(metadata.get("organization_url"))
+    if link:
+        path = link.path.strip("/")
+        profile = link.hostname == "github.com" and path and "/" not in path
+        name = author if profile else org
+        anchor = f'<a href="{escape(link.geturl())}" target="_blank" rel="noopener">{name}</a>'
+        if profile:
+            author = anchor
+        else:
+            org = anchor
+    return f'{author} <span class="org">{org}</span>'
+
 
 class LeaderboardParser:
-    def __init__(self, leaderboard_dir: str = "../leaderboard", website_dir: str = "."):
+    def __init__(self, leaderboard_dir=WEBSITE.parent / "leaderboard", website_dir=WEBSITE):
         self.leaderboard_dir = Path(leaderboard_dir)
         self.website_dir = Path(website_dir)
         
-    def load_submission(self, submission_dir: Path) -> Dict[str, Any]:
+    def load_submission(self, submission_dir: Path) -> Optional[Dict[str, Any]]:
         """Load a single submission's metadata and results."""
         
         # Load metadata
@@ -46,7 +106,7 @@ class LeaderboardParser:
             print(f"Warning: No metadata.json found in {submission_dir}")
             return None
             
-        with open(metadata_file, 'r') as f:
+        with open(metadata_file, encoding="utf-8") as f:
             metadata = json.load(f)
             
         # Load results for each split type
@@ -57,7 +117,7 @@ class LeaderboardParser:
         }
         
         # Check for each split type
-        for split_type in ['Cross-Session', 'Cross-Subject', 'Within-Session']:
+        for split_type in SPLITS:
             split_dir = submission_dir / split_type
             if split_dir.exists():
                 submission_data['results'][split_type] = self.load_split_results(split_dir)
@@ -116,7 +176,7 @@ class LeaderboardParser:
         
         submissions = []
         
-        for submission_dir in self.leaderboard_dir.iterdir():
+        for submission_dir in sorted(self.leaderboard_dir.iterdir()):
             if submission_dir.is_dir():
                 submission_data = self.load_submission(submission_dir)
                 if submission_data:
@@ -130,7 +190,7 @@ class LeaderboardParser:
         # Filter submissions that have results for this split type
         valid_submissions = []
         for submission in submissions:
-            if split_type in submission['results']:
+            if submission['results'].get(split_type):
                 overall_auroc = self.calculate_overall_auroc(submission['results'][split_type])
                 submission_copy = submission.copy()
                 submission_copy['overall_auroc'] = overall_auroc
@@ -140,203 +200,55 @@ class LeaderboardParser:
         valid_submissions.sort(key=lambda x: x['overall_auroc'], reverse=True)
         
         return valid_submissions
-    
-    def format_date(self, timestamp: int) -> str:
-        """Format timestamp to readable date."""
-        try:
-            return datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d')
-        except:
-            return "Unknown"
-    
-    def get_rank_badge_class(self, rank: int) -> str:
-        """Get CSS class for rank badge."""
-        if rank == 1:
-            return "gold"
-        elif rank == 2:
-            return "silver"
-        elif rank == 3:
-            return "bronze"
-        else:
-            return ""
-    
-    def generate_html_table(self, ranked_submissions: List[Dict[str, Any]], split_type: str) -> str:
-        """Generate HTML table for a specific split type."""
-        
-        if not ranked_submissions:
-            return """
-                    <div class="table-container">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Rank</th>
-                                    <th>Model</th>
-                                    <th>Author</th>
-                                    <th>Organization</th>
-                                    <th>Date</th>
-                                    <th><b>Overall AUROC</b></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td colspan="6">No submissions available for this split.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-            """
-        
-        # Get all unique tasks across all submissions for this split
-        all_tasks = set()
-        for submission in ranked_submissions:
-            if split_type in submission['results']:
-                all_tasks.update(submission['results'][split_type].keys())
-        
-        # Sort tasks by the order in NEUROPROBE_TASKS_MAPPING
-        task_order = list(NEUROPROBE_TASKS_MAPPING.keys())
-        sorted_tasks = sorted(all_tasks, key=lambda x: task_order.index(x) if x in task_order else len(task_order))
-        
-        # Generate table header
-        header_html = """
-                    <div class="table-container">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Rank</th>
-                                    <th>Model</th>
-                                    <th>Author</th>
-                                    <th>Organization</th>
-                                    <th>Date</th>
-                                    <th><b>Overall AUROC</b></th>"""
-        
-        # Add task columns
-        for task in sorted_tasks:
-            task_display_name = NEUROPROBE_TASKS_MAPPING.get(task, task.replace('_', ' ').title())
-            header_html += f"\n                                    <th>{task_display_name}</th>"
-        
-        header_html += """
-                                </tr>
-                            </thead>
-                            <tbody>"""
-        
-        # Generate table rows
-        rows_html = ""
-        for rank, submission in enumerate(ranked_submissions, 1):
-            metadata = submission['metadata']
-            
-            # Rank badge
-            rank_class = self.get_rank_badge_class(rank)
-            rank_badge = f'<span class="rank-badge {rank_class}">{rank}</span>' if rank_class else str(rank)
-            
-            # Basic info
-            model_name = metadata.get('model_name', 'Unknown')
-            author = metadata.get('author', 'Unknown')
-            organization = metadata.get('organization', 'Unknown')
-            date = self.format_date(metadata.get('timestamp', 0))
-            overall_auroc = f"{submission['overall_auroc']:.3f}"
-            
-            rows_html += f"""
-                                <tr>
-                                    <td>{rank_badge}</td>
-                                    <td>{model_name}</td>
-                                    <td>{author}</td>
-                                    <td>{organization}</td>
-                                    <td>{date}</td>
-                                    <td>{overall_auroc}</td>"""
-            
-            # Add task-specific AUROC scores
-            split_results = submission['results'].get(split_type, {})
-            for task in sorted_tasks:
-                if task in split_results:
-                    task_auroc = f"{split_results[task]['mean_auroc']:.3f}"
-                else:
-                    task_auroc = "---"
-                rows_html += f"\n                                    <td>{task_auroc}</td>"
-            
-            rows_html += "\n                                </tr>"
-        
-        # Close table
-        footer_html = """
-                            </tbody>
-                        </table>
-                    </div>"""
-        
-        return header_html + rows_html + footer_html
-    
-    def update_index_html(self, within_session_table: str, cross_session_table: str, cross_subject_table: str):
-        """Update the index.html file with the generated tables."""
-        
-        index_file = self.website_dir / "index.html"
-        
-        with open(index_file, 'r') as f:
-            html_content = f.read()
-        
-        tables = {
-            'population_within_session': within_session_table,
-            'population_cross_session': cross_session_table,
-            'population_cross_subject': cross_subject_table,
-        }
-        for tab_id, table in tables.items():
-            start_marker = f'<!-- BEGIN {tab_id} -->'
-            end_marker = f'<!-- END {tab_id} -->'
-            start = html_content.index(start_marker) + len(start_marker)
-            end = html_content.index(end_marker, start)
-            html_content = (
-                html_content[:start]
-                + table.rstrip()
-                + '\n                    '
-                + html_content[end:]
-            )
 
-        # Write back to file
-        with open(index_file, 'w') as f:
-            f.write(html_content)
-    
+    def rows(self, submissions, split):
+        for rank, submission in enumerate(self.rank_submissions(submissions, split), 1):
+            meta = submission["metadata"]
+            scores = submission["results"][split]
+            try:
+                date = datetime.fromtimestamp(meta["timestamp"], timezone.utc).date().isoformat()
+            except (OSError, OverflowError, ValueError):
+                date = "Unknown"
+            badge = str(rank)
+            if rank <= 3:
+                medal = ("gold", "silver", "bronze")[rank - 1]
+                badge = f'<span class="rank-badge {medal}">{rank}</span>'
+            model = escape(meta["model_name"]).replace("_", "_<wbr>")
+            yield '<tr class="data">'
+            yield f'    <td class="rank">{badge}</td>'
+            yield f'    <td class="model">{model}</td>'
+            yield f'    <td class="author">{author_cell(meta)}</td>'
+            yield f'    <td class="date"><time datetime="{date}">{date}</time></td>'
+            yield f'    <td class="total">{submission["overall_auroc"]:.3f}</td>'
+            for key, _, _, _, boundary in task_columns():
+                value = f'{scores[key]["mean_auroc"]:.3f}' if key in scores else "—"
+                yield f'    <td class="heat{boundary}">{value}</td>'
+            yield '</tr>'
+
     def run(self):
-        """Main function to parse leaderboard and update website."""
-        
-        print("Loading all submissions...")
+        """Replace only generated regions. Keep the static site runnable from disk."""
         submissions = self.load_all_submissions()
-        print(f"Found {len(submissions)} submissions")
-        
-        # Rank submissions for each split type
-        print("\nRanking submissions...")
-        within_session_ranked = self.rank_submissions(submissions, 'Within-Session')
-        cross_session_ranked = self.rank_submissions(submissions, 'Cross-Session')
-        cross_subject_ranked = self.rank_submissions(submissions, 'Cross-Subject')
-        
-        print(f"Within-Session: {len(within_session_ranked)} submissions")
-        print(f"Cross-Session: {len(cross_session_ranked)} submissions")
-        print(f"Cross-Subject: {len(cross_subject_ranked)} submissions")
-        
-        # Generate HTML tables
-        print("\nGenerating HTML tables...")
-        within_session_table = self.generate_html_table(within_session_ranked, 'Within-Session')
-        cross_session_table = self.generate_html_table(cross_session_ranked, 'Cross-Session')
-        cross_subject_table = self.generate_html_table(cross_subject_ranked, 'Cross-Subject')
-        
-        # Update index.html
-        print("Updating index.html...")
-        self.update_index_html(within_session_table, cross_session_table, cross_subject_table)
-        
-        print("Done! Leaderboard updated successfully.")
-        
-        # Print summary
-        print("\n=== LEADERBOARD SUMMARY ===")
-        print("\nWithin-Session Rankings:")
-        for i, submission in enumerate(within_session_ranked[:5], 1):
-            metadata = submission['metadata']
-            print(f"{i}. {metadata['model_name']} ({metadata['author']}) - {submission['overall_auroc']:.3f}")
-        
-        print("\nCross-Session Rankings:")
-        for i, submission in enumerate(cross_session_ranked[:5], 1):
-            metadata = submission['metadata']
-            print(f"{i}. {metadata['model_name']} ({metadata['author']}) - {submission['overall_auroc']:.3f}")
-            
-        print("\nCross-Subject Rankings:")
-        for i, submission in enumerate(cross_subject_ranked[:5], 1):
-            metadata = submission['metadata']
-            print(f"{i}. {metadata['model_name']} ({metadata['author']}) - {submission['overall_auroc']:.3f}")
+        index = self.website_dir / "index.html"
+        page = index.read_text(encoding="utf-8")
+        regions = {"tasks": task_headers()}
+        for split in SPLITS:
+            marker = "population_" + split.lower().replace("-", "_")
+            regions[marker] = self.rows(submissions, split)
+
+        for name, lines in regions.items():
+            start = f"<!-- BEGIN {name} -->"
+            end = f"<!-- END {name} -->"
+            if page.count(start) != 1 or page.count(end) != 1:
+                raise ValueError(f"Expected one pair of markers for {name}")
+            before, after = page.split(start)
+            if end not in after:
+                raise ValueError(f"Out-of-order markers for {name}")
+            indent = before.rsplit("\n", 1)[-1]
+            content = "".join(indent + line + "\n" for line in lines)
+            page = before + start + "\n" + content + indent + end + after.split(end)[1]
+
+        index.write_text(page, encoding="utf-8")
+
 
 if __name__ == "__main__":
-    parser = LeaderboardParser()
-    parser.run()
+    LeaderboardParser().run()
