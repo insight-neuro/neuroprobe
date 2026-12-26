@@ -136,7 +136,7 @@ for eval_name in eval_names:
 
     preprocess_suffix += f"_projection{preprocess_parameters['projection']['dim']}_{preprocess_parameters['projection']['method']}" if 'projection' in preprocess_type else ''
 
-    file_save_dir = f"{save_dir}/temporal/{splits_type}/{classifier_type}_{preprocess_suffix}"
+    file_save_dir = f"{save_dir}/{splits_type}/{classifier_type}_{preprocess_suffix}"
     os.makedirs(file_save_dir, exist_ok=True) # Create save directory if it doesn't exist
 
     file_save_path = f"{file_save_dir}/population_{subject.subject_identifier}_{trial_id}_{eval_name}.json"

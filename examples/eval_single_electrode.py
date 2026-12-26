@@ -116,7 +116,7 @@ for eval_name in eval_names:
     preprocess_suffix += f"_maxfreq{preprocess_parameters['stft']['max_frequency']}" if 'stft' in preprocess_type else ''
     preprocess_suffix += f"_minfreq{preprocess_parameters['stft']['min_frequency']}" if 'stft' in preprocess_type and preprocess_parameters['stft']['min_frequency'] != 0 else ''
 
-    save_dir = f"{args.save_dir}/temporal/{splits_type}/{classifier_type}_{preprocess_suffix}_single_electrode"
+    save_dir = f"{args.save_dir}/{splits_type}/{classifier_type}_{preprocess_suffix}_single_electrode"
     os.makedirs(save_dir, exist_ok=True)
     filename = f"electrode_{subject.subject_identifier}_{trial_id}_{eval_name}.json"
     

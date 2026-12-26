@@ -1,7 +1,7 @@
 # Neuroprobe
 
 > **Experimental 0.2 splits.** Install this checkout with `pip install -e .` to test it.
-> Keep these scores separate from the 0.1 leaderboard. The examples use `temporal/<split_type>/` under the output directory.
+> Keep these scores separate from the 0.1 leaderboard. The examples use `<split_type>/` under the output directory.
 
 <p align="center">
   <a href="https://neuroprobe.dev">
