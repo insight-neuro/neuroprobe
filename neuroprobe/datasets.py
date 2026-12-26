@@ -11,7 +11,7 @@ from .braintreebank_subject import BrainTreebankSubject
 single_float_variables_name_remapping = {
     "pitch": "enhanced_pitch", #"pitch",
     "volume": "rms", #"rms",
-    "frame_brightness": "mean_pixel_brightness",
+    "delta_frame_brightness": "delta_frame_brightness",
     "global_flow": "max_global_magnitude",
     "local_flow": "max_vector_magnitude",
     "delta_volume": "delta_rms",
@@ -39,7 +39,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             dtype (torch.dtype): the data type of the returned data
             eval_name (str): the name of the variable to evaluate on
                 Options for eval_name (from the Neuroprobe paper):
-                    frame_brightness, global_flow, local_flow, face_num, volume, pitch, delta_volume, 
+                    delta_frame_brightness, global_flow, local_flow, face_num, volume, pitch, delta_volume,
                     speech, onset, gpt2_surprisal, word_length, word_gap, word_index, word_head_pos, word_part_speech
             lite (bool, optional): if True, the eval is Neuroprobe (the default), otherwise it is Neuroprobe-Full
             nano (bool, optional): if True, the eval is Neuroprobe-Nano, otherwise it is Neuroprobe-Lite (if lite is True - this is the default)
@@ -116,6 +116,15 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
 
         self.movie_name = BRAINTREEBANK_SUBJECT_TRIAL_MOVIE_NAME_MAPPING[f"{self.subject.subject_identifier}_{self.trial_id}"]
         
+        if eval_name == "delta_frame_brightness":
+            # Mean HSV value in the 0.5 s after word onset minus the preceding 0.5 s.
+            # Playback interruptions differ between recordings of the same movie.
+            path = os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "delta_frame_brightness.npz")
+            with np.load(path) as features:
+                values = features[f"subject{self.subject_id}_trial{self.trial_id}"]
+            self.all_words_df[eval_name] = values[self.all_words_df["original_index"].to_numpy()]
+            self.all_words_df = self.all_words_df.dropna(subset=[eval_name]).reset_index(drop=True)
+
         # Add the original features from braintreebank to the all_words_df
         transcript_file_format = os.path.join(ROOT_DIR, f'transcripts/{self.movie_name}/features.csv')
         original_features_df = pd.read_csv(transcript_file_format.format(self.movie_name)).set_index('Unnamed: 0')
