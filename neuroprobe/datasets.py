@@ -31,7 +31,7 @@ all_tasks = single_float_variables + ["onset", "speech"] + ["face_num", "word_ga
 class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
     def __init__(self, subject, trial_id, dtype, eval_name, output_indices=False, binary_tasks=True,
                  start_neural_data_before_word_onset=START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE, end_neural_data_after_word_onset=END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE,
-                 lite=True, nano=False, random_seed=NEUROPROBE_GLOBAL_RANDOM_SEED, output_dict=True, max_samples=None, always_cache_full_subject=False):
+                 lite=True, nano=False, random_seed=NEUROPROBE_GLOBAL_RANDOM_SEED, output_dict=True, max_samples=None, always_cache_full_subject=False, defer_selection=False):
         """
         Args:
             subject (Subject): the subject to evaluate on
@@ -63,6 +63,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             end_neural_data_after_word_onset (int, optional): the number of samples to end the neural data after each word onset (defaults to END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE)
             random_seed (int, optional): seed for random operations within this dataset (defaults to NEUROPROBE_GLOBAL_RANDOM_SEED)
             max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
+            defer_selection (bool): Keep all candidate windows for temporal splitting before balancing.
             always_cache_full_subject (bool, optional): if True, the dataset will always cache the full subject's neural data (defaults to False)
         """
 
@@ -251,6 +252,20 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             raise ValueError(f"Invalid eval_name: {eval_name}")
 
         self.n_classes = len(self.label_indices)
+        self.candidates = None
+        if defer_selection:
+            # Order candidates by time so subset indices don't encode the label.
+            candidates = []
+            for label, rows in self.label_indices.items():
+                silence = eval_name in ("speech", "onset") and label == 0
+                frame = self.nonverbal_df if silence else self.all_words_df
+                onsets = frame.iloc[rows].est_idx.to_numpy(dtype=np.int64)
+                candidates.extend((time, label, row) for time, row in zip(onsets, rows))
+            self.candidates = np.asarray(sorted(candidates), dtype=np.int64).reshape(-1, 3)
+            self.n_samples = len(self.candidates)
+            self.cache_window_from = self.cache_window_to = None
+            return
+
         n_samples_each = min([len(self.label_indices[label]) for label in self.label_indices])
         if self.lite: 
             n_samples_each = min(n_samples_each, NEUROPROBE_LITE_MAX_SAMPLES//self.n_classes)
@@ -280,8 +295,8 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         
 
     def _get_neural_data(self, window_from, window_to, force_output_indices=False):
-        self.subject.load_neural_data(self.trial_id, cache_window_from=self.cache_window_from, cache_window_to=self.cache_window_to)
         if not self.output_indices and not force_output_indices:
+            self.subject.load_neural_data(self.trial_id, cache_window_from=self.cache_window_from, cache_window_to=self.cache_window_to)
             input = self.subject.get_all_electrode_data(self.trial_id, window_from=window_from, window_to=window_to)
             if self.lite or self.nano:
                 input = input[self.electrode_indices_subset]
@@ -290,9 +305,11 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             return window_from, window_to # just return the window indices
 
     def _positive_negative_getitem__(self, idx, force_output_indices=False):
-        # even indices are positive samples, odd indices are negative samples
-        current_label = (idx+1) % self.n_classes
-        word_index = self.label_indices[current_label][idx//self.n_classes]
+        if self.candidates is None:
+            current_label = (idx+1) % self.n_classes
+            word_index = self.label_indices[current_label][idx//self.n_classes]
+        else:
+            current_label, word_index = map(int, self.candidates[idx, 1:])
         if self.eval_name in ["onset", "speech"] and (current_label == 0): # for onset and speech, we need to get the nonverbal data
             row = self.nonverbal_df.iloc[word_index]
         else:
