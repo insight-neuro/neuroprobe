@@ -18,6 +18,8 @@ def temporal_fold_indices(
     random_seed=42,
     max_samples=None,
     target_only=False,
+    heldout_cuts=None,
+    support_start=None,
 ):
     """Select recording-time folds from full candidate windows expressed as raw sample indices.
 
@@ -29,6 +31,8 @@ def temporal_fold_indices(
     return one validation/test fold with a midpoint cut and half the budget
     per split. Empty/missing classes produce an empty split, without moving events
     across blocks or silently dropping fold IDs. Bounds are half-open.
+    Optional heldout_cuts contains one absolute integer cut per held-out half.
+    For a derived annotation, support_start can include an earlier dependency.
     """
     for name, value in (
         ("recording_n_samples", recording_n_samples),
@@ -107,9 +111,23 @@ def temporal_fold_indices(
     )
     if target_only:
         layouts = (([0, 0.5, 1], ("val", "test")),)
+    if heldout_cuts is not None:
+        mid = (recording_n_samples + 1) // 2
+        if (target_only or len(heldout_cuts) != 2 or
+                any(isinstance(c, bool) or not isinstance(c, Integral) for c in heldout_cuts) or
+                not 0 < heldout_cuts[0] < mid < heldout_cuts[1] < recording_n_samples):
+            raise ValueError("Expected one integer cut inside each held-out half")
+    if support_start is None:
+        support_start = start
+    support_start = np.asarray(support_start)
+    if (support_start.shape != start.shape or
+            not np.issubdtype(support_start.dtype, np.integer) or np.any(support_start > start)):
+        raise ValueError("support_start must be integer indices at or before each start")
     result = []
     for fold_idx, (fractions, order) in enumerate(layouts):
         edges = np.ceil(np.array(fractions) * recording_n_samples).astype(np.int64)
+        if heldout_cuts is not None:
+            edges[fold_idx + 1] = heldout_cuts[fold_idx]
         blocks, indices, eligible_counts, counts = {}, {}, {}, {}
         caps = dict.fromkeys(order)
         if max_samples is not None:
@@ -128,7 +146,7 @@ def temporal_fold_indices(
                 raise ValueError("gap_s removes an entire temporal block")
             blocks[split] = [lo, hi]
             # Compare against padded bounds so unsigned sample indices cannot wrap.
-            keep = (start >= lo + extra) & (end <= hi - extra)
+            keep = (support_start >= lo + extra) & (end <= hi - extra)
             by_class = [
                 np.flatnonzero(keep & (labels == label)) for label in range(n_classes)
             ]

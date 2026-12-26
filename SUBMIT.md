@@ -1,3 +1,5 @@
+> **Experimental branch.** These submission instructions apply only to the released 0.1 protocol. No 0.2 submissions are open. See [the protocol experiment](PROTOCOL_02.md).
+
 # Submitting to the Neuroprobe Leaderboard
 
 This document describes the steps which you must follow to submit your results to the public Neuroprobe leaderboard at [https://neuroprobe.dev](https://neuroprobe.dev). 

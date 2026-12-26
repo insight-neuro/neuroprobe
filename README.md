@@ -1,5 +1,7 @@
 # Neuroprobe
 
+> **0.2.0.dev0 experiment.** Follow the [annotation audit instructions](PROTOCOL_02.md) to compare candidate protocols. The example model runners use the fixed temporal prototype. Results from this branch are ineligible for the 0.1 leaderboard.
+
 <p align="center">
   <a href="https://neuroprobe.dev">
     <img src="https://raw.githubusercontent.com/insight-neuro/neuroprobe/main/website/figures/neuroprobe_animation.gif" alt="Neuroprobe Logo" style="height: 10em" />
@@ -45,7 +47,7 @@ Please see the full technical paper for more details.
 
 1. Install the package:
 ```bash
-pip install neuroprobe
+python -m pip install -e .  # from this experimental checkout
 ```
 
 2. If you haven't yet, download the BrainTreebank dataset from [the official release webpage](https://braintreebank.dev/), or using the following script (located [here](https://github.com/azaho/neuroprobe/blob/main/braintreebank_download_extract.py)):
@@ -103,7 +105,7 @@ splits = generate_splits_cross_session(test_subject=subject, test_trial_id=2,
                                        eval_name="gpt2_surprisal", output_indices=False)
 print(splits[0])
 ```
-In Neuroprobe 0.2.0, cross-session and cross-subject evaluation split the target
+In the fixed temporal prototype, cross-session and cross-subject evaluation split the target
 recording at 50% of its duration. Validation uses the earlier half and test uses
 the later half. Each fold includes `train_dataset`, `val_dataset`, `test_dataset`
 and `temporal_split` with the exact target bounds and class counts.

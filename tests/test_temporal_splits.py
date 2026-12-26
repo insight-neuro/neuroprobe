@@ -392,7 +392,7 @@ def test_examples_separate_unversioned_results_and_resume_matching_results(
     monkeypatch.setattr(sys, "argv", arguments)
     runpy.run_path(str(examples / f"{example}.py"), run_name="__main__")
 
-    current = list(tmp_path.glob(f"*_neuroprobe0.2.0_temporal_*{suffix}/{filename}"))
+    current = list(tmp_path.glob(f"*_neuroprobe0.2.0.dev0_temporal_*{suffix}/{filename}"))
     assert len(current) == 1
     if single:
         assert (current[0].parent / "electrode_btbank1_1_onset.json").is_file()
