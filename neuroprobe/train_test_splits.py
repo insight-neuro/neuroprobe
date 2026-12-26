@@ -44,20 +44,24 @@ def _partition(data, intervals, fraction=1):
     return part
 
 
-def _source_parts(data):
-    """Pool the middle fifth of each source quintile for validation."""
+def _source_parts(data, *, half=None):
+    """Pool the middle fifth of each quintile of the source recording or half."""
     n = data.subject.get_trial_n_samples(data.trial_id)
+    lo, hi = (0, n) if half is None else half
+    # Measure the blocks before trimming the guard at the recording midpoint.
+    start = lo + _HALF_GAP if lo > 0 else lo
+    stop = hi - _HALF_GAP if hi < n else hi
     train, val = [], []
-    start = 0
     for percent in range(8, 100, 20):
-        left = (n * percent + 99) // 100
-        right = (n * (percent + 4) + 99) // 100
+        left = lo + ((hi - lo) * percent + 99) // 100
+        right = lo + ((hi - lo) * (percent + 4) + 99) // 100
         train.append((start, left - _HALF_GAP))
         val.append((left + _HALF_GAP, right - _HALF_GAP))
         start = right + _HALF_GAP
-    train.append((start, n))
-    # Time fractions and example budgets are independent. Keep the full training cap.
-    return _partition(data, train), _partition(data, val, 0.2)
+    train.append((start, stop))
+    # Reserving validation time does not reduce the source training cap.
+    budget = 1 if half is None else 0.5
+    return _partition(data, train, budget), _partition(data, val, 0.2 * budget)
 
 
 def _target(data):
@@ -192,8 +196,8 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
                           max_samples=None):
     """Generate train/test splits for Within Session evaluation.
 
-    Hold out each recording half in turn. Split its eligible time span at the midpoint.
-    
+    Train and validate on one half, test on the other, then swap halves.
+    Five validation blocks cover 20% of the training half before guards.
 
     Args:
         test_subject (Subject): Subject object containing brain recording data
@@ -223,21 +227,12 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
 
     n = test_subject.get_trial_n_samples(test_trial_id)
     mid = (n + 1) // 2
-    halves = [(0, mid - _HALF_GAP), (mid + _HALF_GAP, n)]
-    # All tasks share the word + nonverbal timeline and the canonical 1 s window.
-    times = np.concatenate([df.est_idx.to_numpy(dtype=np.int64)
-                            for df in (dataset.all_words_df, dataset.nonverbal_df)])
     folds = []
-    for i, (lo, hi) in enumerate(halves):
-        eligible = times[(times >= lo) & (times + SAMPLING_RATE <= hi)]
-        if not len(eligible):
-            raise ValueError(f"No eligible events in recording half {i}")
-        cut = (eligible.min() + eligible.max() + 1) // 2
-        folds.append(dict(
-            train_dataset=_partition(dataset, [halves[1 - i]], 0.5),
-            val_dataset=_partition(dataset, [(lo, cut - _HALF_GAP)], 0.25),
-            test_dataset=_partition(dataset, [(cut + _HALF_GAP, hi)], 0.25),
-        ))
+    for source, target in [((mid, n), (0, mid - _HALF_GAP)),
+                           ((0, mid), (mid + _HALF_GAP, n))]:
+        train, val = _source_parts(dataset, half=source)
+        test = _partition(dataset, [target], 0.5)
+        folds.append(dict(train_dataset=train, val_dataset=val, test_dataset=test))
     return folds
 
 # For backwards compatibility
