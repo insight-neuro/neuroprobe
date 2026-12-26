@@ -36,7 +36,7 @@ def log(message, priority=0, indent=0):
 
 def subset_electrodes(subject, lite=False, nano=False):
     all_electrode_labels = subject.electrode_labels
-    if lite:
+    if lite and not nano:
         all_electrode_labels = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[subject.subject_identifier]
     elif nano:
         all_electrode_labels = neuroprobe_config.NEUROPROBE_NANO_ELECTRODES[subject.subject_identifier]
@@ -291,6 +291,25 @@ def preprocess_data(data, electrode_labels, preprocess, preprocess_parameters):
 ############## CLASSIFICATION ###############
 
 
+def fold_arrays(dataset, labels, window, preprocess, parameters, electrode=None):
+    """Apply the same per-window preprocessing to each partition."""
+    features, targets = [], []
+    for voltage, label in dataset:
+        x = preprocess_data(voltage[:, window].unsqueeze(0), labels, preprocess, parameters)
+        features.append(x[0] if electrode is None else x[0, electrode:electrode + 1].clone())
+        targets.append(label)
+    return torch.stack(features).float().numpy(), np.asarray(targets)
+
+
+def _validation_tensors(X, y, X_val, y_val, val_size):
+    if (X_val is None) != (y_val is None):
+        raise ValueError("Pass X_val and y_val together")
+    if X_val is None:  # Legacy calls outside the benchmark runners.
+        cut = len(X) - int(val_size * len(X))
+        return X[:cut], y[:cut], X[cut:], y[cut:]
+    return X, y, torch.FloatTensor(X_val), torch.LongTensor(y_val)
+
+
 class TransformerClassifier:
     def __init__(self, random_state=42, max_iter=100, batch_size=64, learning_rate=0.001, val_size=0.2, tol=1e-4, patience=10,
                  d_model=64, nhead=8, dim_feedforward=256, dropout=0.1, num_layers=3):
@@ -386,7 +405,7 @@ class TransformerClassifier:
         
         return Transformer(input_shape, n_classes, d_model=self.d_model, nhead=self.nhead, dim_feedforward=self.dim_feedforward, dropout=self.dropout, num_layers=self.num_layers)
     
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         # Convert to torch tensors
         X = torch.FloatTensor(X)
         y = torch.LongTensor(y)
@@ -395,14 +414,7 @@ class TransformerClassifier:
         self.classes_ = np.unique(y)
         n_classes = len(self.classes_)
         
-        # Create train/val split - take last portion for validation
-        val_size = int(self.val_size * len(X))
-        train_indices = np.arange(len(X) - val_size)
-        val_indices = np.arange(len(X) - val_size, len(X))
-        
-        X_train, y_train = X[train_indices], y[train_indices]
-        X_val, y_val = X[val_indices], y[val_indices]
-        
+        X_train, y_train, X_val, y_val = _validation_tensors(X, y, X_val, y_val, self.val_size)
         log(f"Training with {len(X_train)} samples, validating with {len(X_val)} samples", priority=3, indent=2)
         
         # Create model
@@ -415,7 +427,7 @@ class TransformerClassifier:
         optimizer = torch.optim.Adam(self.model.parameters(), lr=self.learning_rate)
         
         # Training loop
-        best_val_auroc = 0.0
+        best_val_auroc = -np.inf
         best_model_state = None
         patience_counter = 0
         
@@ -570,7 +582,7 @@ class CNNClassifier:
         
         return CNN(input_shape, n_classes)
     
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         # Convert to torch tensors
         X = torch.FloatTensor(X)
         y = torch.LongTensor(y)
@@ -579,14 +591,7 @@ class CNNClassifier:
         self.classes_ = np.unique(y)
         n_classes = len(self.classes_)
         
-        # Create train/val split - take last portion for validation
-        val_size = int(self.val_size * len(X))
-        train_indices = np.arange(len(X) - val_size)
-        val_indices = np.arange(len(X) - val_size, len(X))
-        
-        X_train, y_train = X[train_indices], y[train_indices]
-        X_val, y_val = X[val_indices], y[val_indices]
-        
+        X_train, y_train, X_val, y_val = _validation_tensors(X, y, X_val, y_val, self.val_size)
         log(f"Training with {len(X_train)} samples, validating with {len(X_val)} samples", priority=3, indent=2)
         
         # Create model
@@ -599,7 +604,7 @@ class CNNClassifier:
         optimizer = torch.optim.Adam(self.model.parameters(), lr=self.learning_rate)
         
         # Training loop
-        best_val_auroc = 0.0
+        best_val_auroc = -np.inf
         best_model_state = None
         patience_counter = 0
         
@@ -770,7 +775,7 @@ class MLPClassifier:
         # Training loop
         best_model_state = None
         patience_counter = 0
-        best_val_auroc = 0.0
+        best_val_auroc = -np.inf
 
         for epoch in range(self.max_iter):
             self.model.train()
@@ -795,7 +800,7 @@ class MLPClassifier:
 
             train_loss = train_loss / train_total
             train_probs = self.predict_proba(X)
-            train_auroc = roc_auc_score(y, train_probs[:, 1], multi_class='ovr', average='macro')
+            train_auroc = roc_auc_score(y, train_probs[:, 1] if n_classes == 2 else train_probs, multi_class='ovr', average='macro')
             
             # Calculate val AUROC if val data is provided
             if X_val is not None and y_val is not None:
@@ -807,7 +812,7 @@ class MLPClassifier:
                         probs = torch.nn.functional.softmax(outputs, dim=1)
                         all_val_probs.append(probs.cpu().numpy())
                 val_probs = np.concatenate(all_val_probs, axis=0)
-                val_auroc = roc_auc_score(y_val, val_probs[:, 1], multi_class='ovr', average='macro')
+                val_auroc = roc_auc_score(y_val, val_probs[:, 1] if n_classes == 2 else val_probs, multi_class='ovr', average='macro')
 
             log(f"Epoch {epoch+1}/{self.max_iter}: Train loss: {train_loss:.8f}, Train AUROC: {train_auroc:.4f}, Val AUROC: {val_auroc:.4f}", priority=3, indent=2)
 

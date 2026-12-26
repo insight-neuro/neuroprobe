@@ -136,7 +136,7 @@ for eval_name in eval_names:
 
     preprocess_suffix += f"_projection{preprocess_parameters['projection']['dim']}_{preprocess_parameters['projection']['method']}" if 'projection' in preprocess_type else ''
 
-    file_save_dir = f"{save_dir}/{classifier_type}_{preprocess_suffix}"
+    file_save_dir = f"{save_dir}/temporal/{splits_type}/{classifier_type}_{preprocess_suffix}"
     os.makedirs(file_save_dir, exist_ok=True) # Create save directory if it doesn't exist
 
     file_save_path = f"{file_save_dir}/population_{subject.subject_identifier}_{trial_id}_{eval_name}.json"
@@ -177,8 +177,7 @@ for eval_name in eval_names:
         if verbose: log("Loading the training subject...", priority=0)
         train_subject_id = neuroprobe_config.DS_DM_TRAIN_SUBJECT_ID
         train_subject = BrainTreebankSubject(train_subject_id, allow_corrupted=False, cache=True, dtype=torch.float32)
-        train_subject_electrodes = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[train_subject.subject_identifier] if lite else train_subject.electrode_labels
-        train_subject.set_electrode_subset(train_subject_electrodes)
+        subset_electrodes(train_subject, lite=lite, nano=nano)
         all_subjects = {
             subject_id: subject,
             train_subject_id: train_subject,
@@ -210,24 +209,30 @@ for eval_name in eval_names:
             log(f"Fold {fold_idx+1}, Bin {bin_start}-{bin_end}")
             log("Preparing and preprocessing data...", priority=2, indent=1)
 
-            # Convert PyTorch dataset to numpy arrays for scikit-learn
-            X_train = np.concatenate([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0), train_subject.electrode_labels, preprocess_type, preprocess_parameters).float().numpy() for item in train_dataset], axis=0)
-            y_train = np.array([item[1] for item in train_dataset])
-            X_test = np.concatenate([preprocess_data(item[0][:, data_idx_from:data_idx_to].unsqueeze(0), subject.electrode_labels, preprocess_type, preprocess_parameters).float().numpy() for item in test_dataset], axis=0)
-            y_test = np.array([item[1] for item in test_dataset])
-            gc.collect()  # Collect after creating large arrays
+            params = (slice(data_idx_from, data_idx_to), preprocess_type, preprocess_parameters)
+            X_train, y_train = fold_arrays(train_dataset, train_subject.electrode_labels, *params)
+            X_test, y_test = fold_arrays(test_dataset, subject.electrode_labels, *params)
+            neural = classifier_type != 'linear'
+            if neural:
+                X_val, y_val = fold_arrays(fold["val_dataset"], train_subject.electrode_labels, *params)
 
             if splits_type == "CrossSubject":
-                if verbose: log("Combining regions...", priority=2, indent=1)
                 regions_train = get_region_labels(train_subject)
                 regions_test = get_region_labels(subject)
-                X_train, X_test, common_regions = combine_regions(X_train, X_test, regions_train, regions_test)
+                if neural:
+                    # Validation uses the source montage. Only the target region names are needed.
+                    X_val, _, _ = combine_regions(X_val, X_test[:0], regions_train, regions_test)
+                X_train, X_test, _ = combine_regions(X_train, X_test, regions_train, regions_test)
 
             # Flatten the data after preprocessing in-place
             original_X_train_shape = X_train.shape
             original_X_test_shape = X_test.shape
             X_train = X_train.reshape(X_train.shape[0], -1) # N_items, N_features
             X_test = X_test.reshape(X_test.shape[0], -1) # N_items, N_features
+
+            if neural:
+                original_X_val_shape = X_val.shape
+                X_val = X_val.reshape(len(X_val), -1)
 
             if 'projection' in preprocess_type:
                 if preprocess_parameters['projection']['method'] == 'pca':
@@ -236,11 +241,15 @@ for eval_name in eval_names:
                     pca = PCA(n_components=preprocess_parameters['projection']['dim'], random_state=seed)
                     X_train = pca.fit_transform(X_train)
                     X_test = pca.transform(X_test)
+                    if neural:
+                        X_val = pca.transform(X_val)
                 elif preprocess_parameters['projection']['method'] == 'random':
                     if verbose: log(f"Performing random projection with {preprocess_parameters['projection']['dim']} components...", priority=2, indent=1)
                     random_weights = np.random.randn(X_train.shape[1], preprocess_parameters['projection']['dim'])
                     X_train = X_train @ random_weights
                     X_test = X_test @ random_weights
+                    if neural:
+                        X_val = X_val @ random_weights
 
             log(f"Standardizing data...", priority=2, indent=1)
 
@@ -256,21 +265,18 @@ for eval_name in eval_names:
             if classifier_type == 'linear':
                 clf = LogisticRegression(random_state=seed, max_iter=10000, tol=1e-3)
                 clf.fit(X_train, y_train)
-            elif classifier_type == 'cnn':
-                X_train = X_train.reshape(original_X_train_shape)
-                X_test = X_test.reshape(original_X_test_shape)
-                clf = CNNClassifier(random_state=seed)
-                clf.fit(X_train, y_train)
-            elif classifier_type == 'transformer':
-                X_train = X_train.reshape(original_X_train_shape)
-                X_test = X_test.reshape(original_X_test_shape)
-                clf = TransformerClassifier(random_state=seed)
-                clf.fit(X_train, y_train)
-            elif classifier_type == 'mlp':
-                X_train = X_train.reshape(original_X_train_shape)
-                X_test = X_test.reshape(original_X_test_shape)
-                clf = MLPClassifier(random_state=seed)
-                clf.fit(X_train, y_train, X_val=X_test, y_val=y_test)
+            else:
+                X_val = scaler.transform(X_val)
+                if 'projection' not in preprocess_type:
+                    X_train = X_train.reshape(original_X_train_shape)
+                    X_test = X_test.reshape(original_X_test_shape)
+                    X_val = X_val.reshape(original_X_val_shape)
+                else:
+                    X_train, X_val, X_test = (x[:, None, :] for x in (X_train, X_val, X_test))
+                cls = {'cnn': CNNClassifier, 'transformer': TransformerClassifier, 'mlp': MLPClassifier}
+                clf = cls[classifier_type](random_state=seed)
+                clf.fit(X_train, y_train, X_val=X_val, y_val=y_val)
+                del X_val, y_val
 
             torch.cuda.empty_cache()
             gc.collect()

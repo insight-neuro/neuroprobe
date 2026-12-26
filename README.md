@@ -1,5 +1,8 @@
 # Neuroprobe
 
+> **Experimental 0.2 splits.** Install this checkout with `pip install -e .` to test it.
+> Keep these scores separate from the 0.1 leaderboard. The examples use `temporal/<split_type>/` under the output directory.
+
 <p align="center">
   <a href="https://neuroprobe.dev">
     <img src="https://raw.githubusercontent.com/insight-neuro/neuroprobe/main/website/figures/neuroprobe_animation.gif" alt="Neuroprobe Logo" style="height: 10em" />
@@ -93,6 +96,13 @@ In case you'd like to use your own pipeline for extracting and preprocessing dat
 }
 ```
 
+### Temporal splits (0.2 draft)
+
+- **Within-session** holds out each recording half once. In the held half, split validation from test halfway between the first and last eligible word or nonverbal onset. All tasks share the same cut, calculated with a one-second reference window.
+- **Cross-session and cross-subject** reserve the entire target for scoring. Use the middle fifth of each source quintile for validation (8–12%, 28–32%, 48–52%, 68–72%, 88–92%). Pool those blocks before balancing. Fit preprocessing on training data and select models on source validation only.
+- Assign complete windows before balancing. Leave half a second unused on each side of a cut. Read recording lengths from the H5 files, including for index-only calls. Keep any extra feature context inside the same block. A missing class raises an error.
+- Lite caps for train, validation and test are 1,750/875/875 within session and 3,500/700/3,500 for transfer, rounded down to complete class sets. Movie-relative labels and the default cross-subject donor stay unchanged.
+
 ### Leaderboard Requirements
 
 To submit to the Neuroprobe leaderboard, you MUST use the exact train/val/test splits that are provided by the Neuroprobe package:
@@ -106,9 +116,9 @@ print(splits[0])
 will give the following output:
 ```python
 {
-    "train_dataset": BrainTreebankSubjectTrialBenchmarkDataset,
-    "val_dataset": BrainTreebankSubjectTrialBenchmarkDataset,
-    "test_dataset": BrainTreebankSubjectTrialBenchmarkDataset
+    "train_dataset": train_subset,
+    "val_dataset": validation_subset,
+    "test_dataset": test_subset
 }
 ```
 
