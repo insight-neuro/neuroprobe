@@ -5,11 +5,15 @@ on:
     paths:
       - 'leaderboard/**'
       - 'tests/test_submission_format.py'
+      - 'tests/test_website.py'
+      - 'website/**'
       - '.github/workflows/validate_submissions.yml'
   pull_request:
     paths:
       - 'leaderboard/**'
       - 'tests/test_submission_format.py'
+      - 'tests/test_website.py'
+      - 'website/**'
       - '.github/workflows/validate_submissions.yml'
   workflow_dispatch:
 
@@ -38,7 +42,7 @@ jobs:
         id: validation
         shell: bash
         run: |
-          python -m pytest tests/test_submission_format.py -v --tb=long --no-header \
+          python -m pytest tests/test_submission_format.py tests/test_website.py -v --tb=long --no-header \
             |& tee "$RUNNER_TEMP/submission-validation.log"
 
       - name: Write validation summary

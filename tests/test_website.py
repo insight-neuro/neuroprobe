@@ -1,0 +1,91 @@
+"""Regression tests for the same static-site generator used after submission merges."""
+
+import json
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+
+from website.parse_leaderboard_results import LeaderboardParser, SPLITS, author_cell
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TASKS = (
+    "onset speech word_index word_gap gpt2_surprisal word_head_pos word_part_speech "
+    "word_length volume delta_volume pitch global_flow local_flow frame_brightness face_num"
+).split()
+
+
+@pytest.fixture
+def site(tmp_path):
+    shutil.copy(ROOT / "website/index.html", tmp_path)
+    return tmp_path / "index.html"
+
+
+def add_model(root, folder, split, score, url=""):
+    path = root / folder
+    (path / split).mkdir(parents=True)
+    meta = {
+        "model_name": "Same <model> & name",
+        "author": folder,
+        "organization": "A & B",
+        "organization_url": url,
+        "timestamp": 86400,
+    }
+    (path / "metadata.json").write_text(json.dumps(meta))
+    # Different scores per task, created in reverse order to catch positional mapping.
+    for i, task in reversed(list(enumerate(TASKS))):
+        folds = [{"test_roc_auc": score + i / 1000 + delta} for delta in (-0.01, 0.01)]
+        population = {
+            "one_second_after_onset": {"folds": folds},
+            "other": {"folds": [{"test_roc_auc": 0.0}]},
+        }
+        data = {"evaluation_results": {"session": {"population": population}}}
+        (path / split / f"population_{task}.json").write_text(json.dumps(data))
+
+
+def test_new_submission_rebuilds_only_its_split(site):
+    root = site.parent / "submissions"
+    add_model(root, "first", SPLITS[0], 0.6, "example.org")
+    add_model(root, "other", SPLITS[1], 0.5)
+    parser = LeaderboardParser(root, site.parent)
+    parser.run()
+    before = site.read_text()
+    add_model(root, "second", SPLITS[0], 0.8, "https://github.com/second")
+    parser.run()
+    page = site.read_text()
+    assert page.split("<!-- END population_within_session -->")[1] == before.split(
+        "<!-- END population_within_session -->"
+    )[1]
+    assert re.findall(r'data-task="(\w+)"', page) == TASKS
+    assert page.count('class="data"') == 3
+    assert page.count("Same &lt;model&gt; &amp; name") == 3
+    assert "1970-01-02" in page
+    assert page.index(">second</a>") < page.index(">first ")
+    assert 'href="https://example.org"' in page
+    assert 'href="https://github.com/second"' in page
+    assert re.findall(r'class="total">([\d.]+)', page) == ["0.807", "0.607", "0.507"]
+    values = re.findall(r'class="heat(?: end)?">([\d.]+)', page)
+    assert values == [f"{base + i / 1000:.3f}" for base in (0.8, 0.6, 0.5) for i in range(15)]
+    parser.run()
+    assert site.read_text() == page
+
+
+def test_real_submissions_render_and_regenerate_stably(site):
+    parser = LeaderboardParser(website_dir=site.parent)
+    parser.run()
+    page = site.read_text()
+    for split in SPLITS:
+        rows = page.split(f'id="{split.lower()}-rows"')[1].split("</tbody>")[0]
+        count = sum(1 for path in (ROOT / "leaderboard").iterdir() if (path / split).is_dir())
+        assert rows.count('class="data"') == count
+        assert rows.count('class="heat') == count * len(TASKS)
+    parser.run()
+    assert site.read_text() == page
+
+
+@pytest.mark.parametrize("url", ["", None, "javascript:alert(1)", "data:text/plain,example", "https://["])
+def test_invalid_or_missing_link_keeps_plain_credit(url):
+    meta = {"author": "<author>", "organization": "A & B", "organization_url": url}
+    assert author_cell(meta) == '&lt;author&gt; <span class="org">A &amp; B</span>'
