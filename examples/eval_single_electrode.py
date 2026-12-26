@@ -76,8 +76,8 @@ preprocess_parameters = {
 
 model_name = model_name_from_classifier_type(classifier_type)
 
-bins_start_before_word_onset_seconds = 0.5# if not only_1second else 0
-bins_end_after_word_onset_seconds = 1.5# if not only_1second else 1
+bins_start_before_word_onset_seconds = 0.5 if not only_1second else 0
+bins_end_after_word_onset_seconds = 1.5 if not only_1second else 1
 bin_size_seconds = 0.25
 bin_step_size_seconds = 0.125
 
@@ -116,7 +116,7 @@ for eval_name in eval_names:
     preprocess_suffix += f"_maxfreq{preprocess_parameters['stft']['max_frequency']}" if 'stft' in preprocess_type else ''
     preprocess_suffix += f"_minfreq{preprocess_parameters['stft']['min_frequency']}" if 'stft' in preprocess_type and preprocess_parameters['stft']['min_frequency'] != 0 else ''
 
-    save_dir = f"{save_dir}/{classifier_type}_{preprocess_suffix}_single_electrode"
+    save_dir = f"{args.save_dir}/{splits_type}/{classifier_type}_{preprocess_suffix}_single_electrode"
     os.makedirs(save_dir, exist_ok=True)
     filename = f"electrode_{subject.subject_identifier}_{trial_id}_{eval_name}.json"
     
@@ -187,14 +187,10 @@ for eval_name in eval_names:
                 train_dataset = fold["train_dataset"]
                 test_dataset = fold["test_dataset"]
 
-                # Convert PyTorch dataset to numpy arrays for scikit-learn - now using proper preprocess_parameters
-                X_train = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in train_dataset])
-                y_train = np.array([item[1] for item in train_dataset])
-                X_test = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in test_dataset])
-                y_test = np.array([item[1] for item in test_dataset])
-
-                X_train = X_train[:, 0, subject.electrode_labels.index(electrode_label)]
-                X_test = X_test[:, 0, subject.electrode_labels.index(electrode_label)]
+                params = (subject.electrode_labels, slice(data_idx_from, data_idx_to),
+                          preprocess_type, preprocess_parameters, subject.electrode_labels.index(electrode_label))
+                X_train, y_train = fold_arrays(train_dataset, *params)
+                X_test, y_test = fold_arrays(test_dataset, *params)
 
                 # Flatten the data after preprocessing
                 original_X_train_shape = X_train.shape
@@ -224,7 +220,12 @@ for eval_name in eval_names:
                     clf = MLPClassifier(random_state=seed)
                 else:
                     raise ValueError(f"Invalid classifier type: {classifier_type}")
-                clf.fit(X_train, y_train)
+                if classifier_type == 'linear':
+                    clf.fit(X_train, y_train)
+                else:
+                    X_val, y_val = fold_arrays(fold["val_dataset"], *params)
+                    X_val = scaler.transform(X_val.reshape(len(X_val), -1)).reshape(X_val.shape)
+                    clf.fit(X_train, y_train, X_val=X_val, y_val=y_val)
 
                 # Evaluate model
                 train_accuracy = clf.score(X_train, y_train)
