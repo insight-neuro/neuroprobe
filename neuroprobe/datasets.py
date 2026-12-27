@@ -132,7 +132,14 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         words_df_path = os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, f"subject{self.subject_id}_trial{self.trial_id}_words_df.csv")
         nonverbal_df_path = os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, f"subject{self.subject_id}_trial{self.trial_id}_nonverbal_df.csv")
         self.all_words_df = pd.read_csv(words_df_path)
-        self.nonverbal_df = pd.read_csv(nonverbal_df_path)
+        if (self.subject_id, self.trial_id) in ((1, 2), (10, 1)):
+            # Rebuilt together by analyses.process_subjects_trials.correct_timing.
+            key = f"subject{self.subject_id}_trial{self.trial_id}"
+            with np.load(os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "corrected_timing.npz")) as timing:
+                self.all_words_df[["est_idx", "est_end_idx"]] = timing[key]
+                self.nonverbal_df = pd.DataFrame(timing[key + "_nonverbal"])
+        else:
+            self.nonverbal_df = pd.read_csv(nonverbal_df_path)
 
         self.movie_name = BRAINTREEBANK_SUBJECT_TRIAL_MOVIE_NAME_MAPPING[f"{self.subject.subject_identifier}_{self.trial_id}"]
         
