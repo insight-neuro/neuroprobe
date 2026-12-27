@@ -1,7 +1,8 @@
 """Rebuild with python -m analyses.process_subjects_trials.playback_intervals."""
+import json
+from math import ceil, floor
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from neuroprobe.config import NEUROPROBE_FULL_SUBJECT_TRIALS, ROOT_DIR, SAVE_SUBJECT_TRIAL_DF_DIR
@@ -15,16 +16,20 @@ def playback_intervals(subject, trial):
     start = None
     for event in events[events.type != "trigger"].itertuples():
         if event.type in ("beginning", "unpause"):
-            start = np.ceil(event.index)  # Round fractional markers inward (5/0).
+            start = ceil(event.index)  # Round fractional markers inward (5/0).
         elif event.type in ("pause", "end") and start is not None:
-            intervals.append((start, np.floor(event.index)))
+            intervals.append((start, floor(event.index)))
             start = None
     # 1/2 and 6/4 have no end marker. Stop at the last known trigger.
     if start is not None:
-        intervals.append((start, events["index"].iloc[-1]))
-    return np.asarray(intervals, dtype=np.int64)
+        intervals.append((start, floor(events["index"].iloc[-1])))
+    return intervals
 
 
 if __name__ == "__main__":
-    intervals = {f"subject{s}_trial{t}": playback_intervals(s, t) for s, t in NEUROPROBE_FULL_SUBJECT_TRIALS}
-    np.savez_compressed(Path(SAVE_SUBJECT_TRIAL_DF_DIR) / "playback_intervals.npz", **intervals)
+    lines = [
+        f'  "subject{s}_trial{t}": {json.dumps(playback_intervals(s, t))}'
+        for s, t in NEUROPROBE_FULL_SUBJECT_TRIALS
+    ]
+    path = Path(SAVE_SUBJECT_TRIAL_DF_DIR) / "playback_intervals.json"
+    path.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
