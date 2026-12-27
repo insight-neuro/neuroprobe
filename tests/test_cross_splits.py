@@ -14,7 +14,7 @@ from neuroprobe.temporal_splits import temporal_fold_indices
 def test_midpoint_and_donor_selection(cross_subjects, mode):
     target = cross_subjects[1]
     options = dict(
-        output_indices=True, context_width_s=9, gap_s=2, max_samples=40
+        output_indices=True, context_width_s=9, max_samples=40
     )
     if mode == "session":
         (fold,) = generate_splits_cross_session(target, 1, "speech", **options)
@@ -38,10 +38,11 @@ def test_midpoint_and_donor_selection(cross_subjects, mode):
 
     meta = fold["temporal_split"]
     assert meta["blocks_samples"] == {
-        "val": [0, 49 * 2048],
-        "test": [51 * 2048, 100 * 2048],
+        "val": [0, 50 * 2048],
+        "test": [50 * 2048, 100 * 2048],
     }
     assert meta["split_caps"] == {"val": 20, "test": 20}
+    assert meta["gap_s"] == 0
     assert meta["balance_seed"] == 42
     for split in ("val", "test"):
         ds = fold[f"{split}_dataset"]
@@ -80,24 +81,22 @@ def test_target_only_rounding_and_missing_class():
         recording_n_samples=101, sampling_rate=1, n_classes=2, target_only=True
     )
     (fold,) = temporal_fold_indices(
-        starts, starts + 1, np.array([0, 1, 1, 1, 1, 1, 0, 0]), gap_s=3, **params
+        starts, starts + 1, np.array([0, 1, 1, 1, 0, 0, 0, 0]), **params
     )
     assert fold["temporal_split"]["blocks_samples"] == {
-        "val": [0, 50],
-        "test": [53, 101],
+        "val": [0, 51],
+        "test": [51, 101],
     }
     assert fold["temporal_split"]["eligible_class_counts"] == {
-        "val": [1, 2],
-        "test": [2, 0],
+        "val": [1, 3],
+        "test": [4, 0],
     }
     assert fold["temporal_split"]["class_counts"] == {"val": [1, 1], "test": [0, 0]}
     assert fold["indices"]["test"].size == 0
-    with pytest.raises(ValueError, match="entire temporal block"):
-        temporal_fold_indices(starts, starts + 1, starts % 2, gap_s=101, **params)
 
 
 def test_matching_targets_across_regimes_and_tiers(cross_subjects):
-    kwargs = dict(output_indices=True, gap_s=0, max_samples=31)
+    kwargs = dict(output_indices=True, max_samples=31)
     (session,) = generate_splits_cross_session(
         cross_subjects[1], 1, "speech", include_all_other_trials=True, **kwargs
     )
@@ -135,7 +134,7 @@ def test_validation_filter_is_independent_of_test_signal(cross_subjects, tmp_pat
     from examples.eval_utils import remove_line_noise
 
     subject = cross_subjects[1]
-    (fold,) = generate_splits_cross_session(subject, 1, "speech", gap_s=1)
+    (fold,) = generate_splits_cross_session(subject, 1, "speech")
     validation = fold["val_dataset"]
     before = remove_line_noise(validation[-1]["data"].numpy())
     subject.clear_neural_data_cache(1)

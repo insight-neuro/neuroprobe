@@ -36,9 +36,10 @@ def log(message, priority=0, indent=0):
 def temporal_result_suffix(args, start_s, end_s, tier):
     # Earlier MLP runs selected checkpoints using test labels.
     selection = "_val" if args.classifier_type == "mlp" else ""
+    # Preserve result paths for earlier zero-gap runs.
     return (
         f"_neuroprobe{neuroprobe_version}_temporal_context{args.temporal_context_width_s}"
-        f"_gap{args.temporal_gap_s}_splitseed{neuroprobe_config.NEUROPROBE_GLOBAL_RANDOM_SEED}"
+        f"_gap0.0_splitseed{neuroprobe_config.NEUROPROBE_GLOBAL_RANDOM_SEED}"
         f"_target{start_s}_{end_s}"
         f"_{args.split_type}_{tier}_binary{args.binary_tasks}_seed{args.seed}{selection}"
     )

@@ -26,14 +26,13 @@ def test_real_splits_containment_balancing_and_no_signal_read(subject, width):
         lite=False,
         output_indices=True,
         context_width_s=width,
-        gap_s=1,
     )
     assert len(folds) == 2
     for fold in folds:
         meta = fold["temporal_split"]
         assert "derived_version" not in meta
         blocks = sorted(meta["blocks_samples"].values())
-        assert blocks[1][0] - blocks[0][1] == 2048
+        assert blocks[1][0] == blocks[0][1]
         for split in ("train", "val", "test"):
             ds = fold[f"{split}_dataset"]
             assert ds.electrode_labels == ["A1", "A2"]
@@ -201,8 +200,6 @@ def test_standalone_dataset_keeps_historical_interleaving(subject):
     [
         dict(context_width_s=0.5),
         dict(context_width_s=float("nan")),
-        dict(gap_s=-1),
-        dict(gap_s=100),
         dict(max_samples=0),
     ],
 )
@@ -219,7 +216,7 @@ def test_invalid_temporal_parameters(options):
         )
 
 
-def test_exact_boundary_and_odd_sample_gap():
+def test_adjacent_blocks_assign_every_unit_window_once():
     starts = np.arange(100, dtype=np.int64)
     folds = temporal_fold_indices(
         starts,
@@ -228,11 +225,12 @@ def test_exact_boundary_and_odd_sample_gap():
         recording_n_samples=100,
         sampling_rate=1,
         n_classes=2,
-        gap_s=1,
     )
     for fold in folds:
         blocks = sorted(fold["temporal_split"]["blocks_samples"].values())
-        assert blocks[1][0] - blocks[0][1] == blocks[2][0] - blocks[1][1] == 1
+        assert blocks[0][1] == blocks[1][0] and blocks[1][1] == blocks[2][0]
+        selected = np.concatenate(list(fold["indices"].values()))
+        np.testing.assert_array_equal(np.sort(selected), starts)
         for split, indices in fold["indices"].items():
             lo, hi = fold["temporal_split"]["blocks_samples"][split]
             assert np.all(starts[indices] >= lo) and np.all(starts[indices] + 1 <= hi)
@@ -329,9 +327,10 @@ def test_unsigned_support_exclusion_matches_signed_indices(sample_dtype):
             )
 
 
-def test_public_temporal_generator_rejects_split_seed_override(subject):
-    with pytest.raises(TypeError, match="random_seed"):
-        generate_splits_within_session(subject, 1, "speech", random_seed=17)
+@pytest.mark.parametrize("setting", ["random_seed", "gap_s"])
+def test_public_temporal_generator_rejects_benchmark_overrides(subject, setting):
+    with pytest.raises(TypeError, match=setting):
+        generate_splits_within_session(subject, 1, "speech", **{setting: 1})
 
 
 @pytest.mark.parametrize("example", ["eval_population", "eval_single_electrode"])

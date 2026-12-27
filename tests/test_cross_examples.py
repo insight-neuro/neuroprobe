@@ -63,8 +63,6 @@ def test_cross_examples_validate_on_early_windows_only(
         "--classifier_type",
         "mlp",
         "--only_1second",
-        "--temporal-gap-s",
-        "2",
         "--temporal-context-width-s",
         "3",
         "--seed",
@@ -88,9 +86,10 @@ def test_cross_examples_validate_on_early_windows_only(
     (fold,) = scores["one_second_after_onset"]["folds"]
     assert np.isfinite(fold["test_roc_auc"])
     meta = fold["temporal_split"]
+    assert meta["gap_s"] == 0
     assert meta["balance_seed"] == 42
     assert meta["context_width_s"] == 3
     assert meta["blocks_samples"] == {
-        "val": [0, 49 * 2048],
-        "test": [51 * 2048, 100 * 2048],
+        "val": [0, 50 * 2048],
+        "test": [50 * 2048, 100 * 2048],
     }

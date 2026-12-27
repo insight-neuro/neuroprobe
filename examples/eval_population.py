@@ -57,8 +57,6 @@ parser.add_argument('--preprocess.projection.method', type=str, choices=['pca', 
 parser.add_argument('--classifier_type', type=str, choices=['linear', 'cnn', 'transformer', 'mlp'], default='linear', help='Type of classifier to use for evaluation')
 parser.add_argument('--temporal-context-width-s', type=float, default=None,
                     help='Total centered preprocessing support; default: extracted window duration')
-parser.add_argument('--temporal-gap-s', type=float, default=0.0,
-                    help='Additional blank interval between temporal blocks')
 args = parser.parse_args()
 
 eval_names = args.eval_name.split(',')
@@ -109,7 +107,7 @@ split_options = dict(
     start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     lite=lite, binary_tasks=binary_tasks,
-    context_width_s=args.temporal_context_width_s, gap_s=args.temporal_gap_s,
+    context_width_s=args.temporal_context_width_s,
 )
 
 bin_size_seconds = 0.25

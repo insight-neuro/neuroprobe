@@ -48,8 +48,6 @@ parser.add_argument('--classifier_type', type=str, choices=['linear', 'cnn', 'tr
 parser.add_argument('--binary_tasks', type=lambda x: x.lower() == 'true', default=True, help='Whether to use binary classification for tasks that support it')
 parser.add_argument('--temporal-context-width-s', type=float, default=None,
                     help='Total centered preprocessing support; default: extracted window duration')
-parser.add_argument('--temporal-gap-s', type=float, default=0.0,
-                    help='Additional blank interval between temporal blocks')
 args = parser.parse_args()
 
 eval_names = args.eval_name.split(',') if ',' in args.eval_name else [args.eval_name]
@@ -87,7 +85,7 @@ split_options = dict(
     start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     lite=lite, binary_tasks=binary_tasks,
-    context_width_s=args.temporal_context_width_s, gap_s=args.temporal_gap_s,
+    context_width_s=args.temporal_context_width_s,
     max_samples=3500,
 )
 

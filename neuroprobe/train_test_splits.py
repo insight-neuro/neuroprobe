@@ -18,7 +18,7 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
                           start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
                           end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
-                          max_samples=None, *, context_width_s=None, gap_s=0.0):
+                          max_samples=None, *, context_width_s=None):
     """Generate train/test splits for Cross-Subject evaluation.
 
     Use subject 2 trial 4 by default. With include_all_train_subjects,
@@ -36,7 +36,6 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
         nano (bool): if True, the eval is Neuroprobe-Nano (the default), otherwise it is Neuroprobe (if lite is True)
 
         context_width_s: Total centered support in seconds for target windows.
-        gap_s: Additional gap in seconds between validation and test.
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
         start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
@@ -66,7 +65,7 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
     )
     target, = _recording_folds(
         all_subjects[test_subject_id], test_trial_id, target_only=True, max_samples=max_samples,
-        context_width_s=context_width_s, gap_s=gap_s, **options,
+        context_width_s=context_width_s, **options,
     )
     return [
         dict(target, train_dataset=BrainTreebankSubjectTrialBenchmarkDataset(
@@ -86,7 +85,7 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
                           start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
                           end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
                           max_samples=None, include_all_other_trials=False, *,
-                          context_width_s=None, gap_s=0.0):
+                          context_width_s=None):
     """Generate train/test splits for Cross-Session evaluation.
 
     Train on another trial from the same subject. The target recording is
@@ -100,7 +99,6 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
         lite (bool): if True, the eval is Neuroprobe (the default), otherwise it is Neuroprobe-Full.
 
         context_width_s: Total centered support in seconds for target windows.
-        gap_s: Additional gap in seconds between validation and test.
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
         start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
@@ -131,7 +129,7 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
     )
     target, = _recording_folds(
         test_subject, test_trial_id, target_only=True, max_samples=max_samples,
-        context_width_s=context_width_s, gap_s=gap_s, **options,
+        context_width_s=context_width_s, **options,
     )
     if include_all_other_trials:
         donor_cap = None if max_samples is None else max_samples // len(donors)
@@ -157,7 +155,7 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
                           start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
                           end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
-                          max_samples=None, *, context_width_s=None, gap_s=0.0):
+                          max_samples=None, *, context_width_s=None):
     """Generate train/test splits for Within Session evaluation.
 
     This function creates two recording-time folds for a single subject and movie.
@@ -179,7 +177,6 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
         end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
         max_samples (int, optional): Total per-fold budget, divided across train/val/test. Defaults to tier limits: none for Full, 3500 for Lite, 1000 for Nano.
         context_width_s (float, optional): Total centered support width in seconds. None requires only the target window.
-        gap_s (float, optional): Additional gap between temporal blocks in seconds. Defaults to 0.
 
     Returns:
         list: A list of dictionaries, each containing:
@@ -190,7 +187,7 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
     """
     return _recording_folds(
         test_subject, test_trial_id, target_only=False, max_samples=max_samples,
-        context_width_s=context_width_s, gap_s=gap_s,
+        context_width_s=context_width_s,
         dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,
         binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
         start_neural_data_before_word_onset=start_neural_data_before_word_onset,
@@ -199,7 +196,7 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
 
 
 def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
-                     context_width_s, gap_s, lite, nano,
+                     context_width_s, lite, nano,
                      start_neural_data_before_word_onset, end_neural_data_after_word_onset,
                      **dataset_options):
     """Select complete target windows before any tier cap or balancing."""
@@ -243,7 +240,7 @@ def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
     folds = temporal_fold_indices(
         starts, ends, labels, recording_n_samples=recording_n_samples,
         sampling_rate=SAMPLING_RATE, n_classes=dataset.n_classes,
-        context_width_s=context_width_s, gap_s=gap_s,
+        context_width_s=context_width_s,
         max_samples=budget if budget else None, target_only=target_only,
         label_bounds=label_bounds,
     )

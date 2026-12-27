@@ -16,7 +16,6 @@ def temporal_fold_indices(
     sampling_rate,
     n_classes,
     context_width_s=None,
-    gap_s=0.0,
     max_samples=None,
     target_only=False,
     label_bounds=None,
@@ -30,7 +29,7 @@ def temporal_fold_indices(
     uncapped. With target_only=True, training comes from another recording:
     return one validation/test fold with a midpoint cut and half the budget
     per split. Empty/missing classes produce an empty split, without moving events
-    across blocks or silently dropping fold IDs. Bounds are half-open.
+    across blocks or silently dropping fold IDs. Blocks are adjacent and half-open.
     Optional label_bounds are per-candidate (start, end) arrays in recording samples.
     """
     for name, value in (
@@ -52,13 +51,6 @@ def temporal_fold_indices(
         or sampling_rate <= 0
     ):
         raise ValueError("sampling_rate must be positive and finite")
-    if (
-        isinstance(gap_s, bool)
-        or not isinstance(gap_s, Real)
-        or not np.isfinite(gap_s)
-        or gap_s < 0
-    ):
-        raise ValueError("gap_s must be nonnegative and finite")
     if context_width_s is not None and (
         isinstance(context_width_s, bool)
         or not isinstance(context_width_s, Real)
@@ -95,7 +87,6 @@ def temporal_fold_indices(
         if context_width_s is None or not len(widths)
         else int(np.ceil((context_width_s * sampling_rate - widths[0]) / 2))
     )
-    gap_samples = int(np.ceil(gap_s * sampling_rate))
     if not isinstance(target_only, bool):
         raise TypeError("target_only must be a bool")
     layouts = (
@@ -119,10 +110,9 @@ def temporal_fold_indices(
             caps["val"] = heldout // 2
             caps["test"] = heldout - caps["val"]
         for position, split in enumerate(order):
-            lo = int(edges[position] + ((gap_samples + 1) // 2 if position else 0))
-            hi = int(edges[position + 1] - (gap_samples // 2 if position + 1 < len(order) else 0))
+            lo, hi = int(edges[position]), int(edges[position + 1])
             if hi <= lo:
-                raise ValueError("gap_s removes an entire temporal block")
+                raise ValueError("Recording too short to form distinct temporal blocks")
             blocks[split] = [lo, hi]
             # Compare against padded bounds so unsigned sample indices cannot wrap.
             keep = (start >= lo + extra) & (end <= hi - extra)
@@ -156,7 +146,7 @@ def temporal_fold_indices(
                     "context_width_s": None
                     if context_width_s is None
                     else float(context_width_s),
-                    "gap_s": float(gap_s),
+                    "gap_s": 0.0,
                     "target_window_samples": int(widths[0]) if len(widths) else None,
                     "support_padding_samples": extra,
                     "balance_seed": NEUROPROBE_GLOBAL_RANDOM_SEED,
