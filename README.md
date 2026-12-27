@@ -113,9 +113,9 @@ must fit inside one block. Each half is balanced separately. Donor recordings
 keep their own training budgets. Within-session folds retain the 30% and 70%
 cuts with the opposite half reserved for training.
 
-The example scripts accept `--temporal-gap-s`, `--temporal-context-width-s` and
-`--split-seed`. The split seed controls block balancing independently of the
-model seed. Keep results from the earlier index-based splits separate.
+The example scripts accept `--temporal-gap-s` and `--temporal-context-width-s`.
+Class balancing uses the fixed benchmark seed (42) independently of the model
+`--seed`. Keep results from the earlier index-based splits separate.
 
 ### Evaluation Example
 

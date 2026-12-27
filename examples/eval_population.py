@@ -37,7 +37,7 @@ parser.add_argument('--trial_id', type=int, required=True, help='Trial ID')
 parser.add_argument('--verbose', action='store_true', help='Whether to print progress')
 parser.add_argument('--overwrite', action='store_true', help='Whether to overwrite existing results')
 parser.add_argument('--save_dir', type=str, default='data/eval_results', help='Directory to save results')
-parser.add_argument('--seed', type=int, default=42, help='Random seed')
+parser.add_argument('--seed', type=int, default=42, help='Model seed. Does not affect benchmark splits.')
 
 parser.add_argument('--only_1second', action='store_true', help='Whether to only evaluate on 1 second after word onset') # NOTE: set this to true for the Neuroprobe benchmark
 parser.add_argument('--full', action='store_true', help='Whether to use the full eval for Neuroprobe (NOTE: Lite is the default!)')
@@ -59,8 +59,6 @@ parser.add_argument('--temporal-context-width-s', type=float, default=None,
                     help='Total centered preprocessing support; default: extracted window duration')
 parser.add_argument('--temporal-gap-s', type=float, default=0.0,
                     help='Additional blank interval between temporal blocks')
-parser.add_argument('--split-seed', type=int, default=42,
-                    help='Fixed temporal balancing seed, separate from model --seed')
 args = parser.parse_args()
 
 eval_names = args.eval_name.split(',')
@@ -112,7 +110,6 @@ split_options = dict(
     end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     lite=lite, binary_tasks=binary_tasks,
     context_width_s=args.temporal_context_width_s, gap_s=args.temporal_gap_s,
-    random_seed=args.split_seed,
 )
 
 bin_size_seconds = 0.25

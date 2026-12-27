@@ -67,7 +67,7 @@ def test_cross_examples_validate_on_early_windows_only(
         "2",
         "--temporal-context-width-s",
         "3",
-        "--split-seed",
+        "--seed",
         "17",
         "--preprocess.type",
         "none",
@@ -88,7 +88,7 @@ def test_cross_examples_validate_on_early_windows_only(
     (fold,) = scores["one_second_after_onset"]["folds"]
     assert np.isfinite(fold["test_roc_auc"])
     meta = fold["temporal_split"]
-    assert meta["balance_seed"] == 17
+    assert meta["balance_seed"] == 42
     assert meta["context_width_s"] == 3
     assert meta["blocks_samples"] == {
         "val": [0, 49 * 2048],

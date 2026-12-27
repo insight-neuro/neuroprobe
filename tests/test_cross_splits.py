@@ -14,7 +14,7 @@ from neuroprobe.temporal_splits import temporal_fold_indices
 def test_midpoint_and_donor_selection(cross_subjects, mode):
     target = cross_subjects[1]
     options = dict(
-        output_indices=True, context_width_s=9, gap_s=2, max_samples=40, random_seed=17
+        output_indices=True, context_width_s=9, gap_s=2, max_samples=40
     )
     if mode == "session":
         (fold,) = generate_splits_cross_session(target, 1, "speech", **options)
@@ -42,7 +42,7 @@ def test_midpoint_and_donor_selection(cross_subjects, mode):
         "test": [51 * 2048, 100 * 2048],
     }
     assert meta["split_caps"] == {"val": 20, "test": 20}
-    assert meta["balance_seed"] == 17
+    assert meta["balance_seed"] == 42
     for split in ("val", "test"):
         ds = fold[f"{split}_dataset"]
         assert ds.dataset.subject is target and ds.dataset.trial_id == 1
@@ -97,7 +97,7 @@ def test_target_only_rounding_and_missing_class():
 
 
 def test_matching_targets_across_regimes_and_tiers(cross_subjects):
-    kwargs = dict(output_indices=True, gap_s=0, max_samples=31, random_seed=2**32 + 1)
+    kwargs = dict(output_indices=True, gap_s=0, max_samples=31)
     (session,) = generate_splits_cross_session(
         cross_subjects[1], 1, "speech", include_all_other_trials=True, **kwargs
     )

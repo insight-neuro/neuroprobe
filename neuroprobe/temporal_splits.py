@@ -4,6 +4,8 @@ from numbers import Integral, Real
 
 import numpy as np
 
+from .config import NEUROPROBE_GLOBAL_RANDOM_SEED
+
 
 def temporal_fold_indices(
     start,
@@ -15,7 +17,6 @@ def temporal_fold_indices(
     n_classes,
     context_width_s=None,
     gap_s=0.0,
-    random_seed=42,
     max_samples=None,
     target_only=False,
     label_bounds=None,
@@ -38,12 +39,6 @@ def temporal_fold_indices(
     ):
         if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
-    if (
-        isinstance(random_seed, bool)
-        or not isinstance(random_seed, Integral)
-        or random_seed < 0
-    ):
-        raise ValueError("random_seed must be a nonnegative integer")
     if max_samples is not None and (
         isinstance(max_samples, bool)
         or not isinstance(max_samples, Integral)
@@ -142,7 +137,7 @@ def temporal_fold_indices(
             if cap is not None:
                 n = min(n, cap // n_classes)
             rng = np.random.default_rng(
-                np.random.SeedSequence([random_seed, fold_idx, position])
+                np.random.SeedSequence([NEUROPROBE_GLOBAL_RANDOM_SEED, fold_idx, position])
             )
             selected = np.concatenate(
                 [rng.choice(values, n, replace=False) for values in by_class]
@@ -164,7 +159,7 @@ def temporal_fold_indices(
                     "gap_s": float(gap_s),
                     "target_window_samples": int(widths[0]) if len(widths) else None,
                     "support_padding_samples": extra,
-                    "balance_seed": int(random_seed),
+                    "balance_seed": NEUROPROBE_GLOBAL_RANDOM_SEED,
                     "max_samples": None if max_samples is None else int(max_samples),
                     "split_caps": caps,
                     "eligible_class_counts": eligible_counts,

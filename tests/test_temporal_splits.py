@@ -50,26 +50,17 @@ def test_real_splits_containment_balancing_and_no_signal_read(subject, width):
     assert subject.h5_files == {}
 
 
-def test_boundaries_do_not_depend_on_task_or_seed(subject):
+def test_boundaries_do_not_depend_on_task_and_selection_repeats(subject):
     speech = generate_splits_within_session(
         subject, 1, "speech", lite=False, output_indices=True, max_samples=40
     )
     volume = generate_splits_within_session(
         subject, 1, "volume", lite=False, output_indices=True
     )
-    other_seed = generate_splits_within_session(
-        subject,
-        1,
-        "speech",
-        lite=False,
-        output_indices=True,
-        max_samples=40,
-        random_seed=17,
-    )
     repeat = generate_splits_within_session(
         subject, 1, "speech", lite=False, output_indices=True, max_samples=40
     )
-    for a, b, c, d in zip(speech, volume, other_seed, repeat):
+    for a, b, c in zip(speech, volume, repeat):
         assert (
             a["temporal_split"]["blocks_samples"]
             == b["temporal_split"]["blocks_samples"]
@@ -78,11 +69,8 @@ def test_boundaries_do_not_depend_on_task_or_seed(subject):
         for split, expected in (("train", 20), ("val", 10), ("test", 10)):
             assert len(a[f"{split}_dataset"]) == expected
             np.testing.assert_array_equal(
-                a[f"{split}_dataset"].indices, d[f"{split}_dataset"].indices
+                a[f"{split}_dataset"].indices, c[f"{split}_dataset"].indices
             )
-    assert not np.array_equal(
-        speech[0]["train_dataset"].indices, other_seed[0]["train_dataset"].indices
-    )
 
 
 def test_fixed_30_70_blocks_retain_low_count_splits():
@@ -215,7 +203,6 @@ def test_standalone_dataset_keeps_historical_interleaving(subject):
         dict(context_width_s=float("nan")),
         dict(gap_s=-1),
         dict(gap_s=100),
-        dict(random_seed=True),
         dict(max_samples=0),
     ],
 )
@@ -342,19 +329,9 @@ def test_unsigned_support_exclusion_matches_signed_indices(sample_dtype):
             )
 
 
-def test_public_temporal_generator_accepts_large_selection_seed(subject):
-    seed = 2**32 + 17
-    kwargs = dict(lite=False, output_indices=True, max_samples=40, random_seed=seed)
-    folds = generate_splits_within_session(subject, 1, "speech", **kwargs)
-    repeated = generate_splits_within_session(subject, 1, "speech", **kwargs)
-    for fold, repeat in zip(folds, repeated):
-        assert fold["temporal_split"]["balance_seed"] == seed
-        for split in ("train", "val", "test"):
-            selected = fold[f"{split}_dataset"].indices
-            assert len(selected) > 0
-            np.testing.assert_array_equal(selected, repeat[f"{split}_dataset"].indices)
-    assert subject.neural_data_cache == {}
-    assert subject.h5_files == {}
+def test_public_temporal_generator_rejects_split_seed_override(subject):
+    with pytest.raises(TypeError, match="random_seed"):
+        generate_splits_within_session(subject, 1, "speech", random_seed=17)
 
 
 @pytest.mark.parametrize("example", ["eval_population", "eval_single_electrode"])
