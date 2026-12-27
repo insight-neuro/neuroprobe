@@ -251,6 +251,18 @@ def test_exact_boundary_and_odd_sample_gap():
             assert np.all(starts[indices] >= lo) and np.all(starts[indices] + 1 <= hi)
 
 
+def test_label_crossing_a_cut_is_excluded_only_in_that_fold():
+    starts = np.array([30, 31, 32, 33, 34, 35])
+    first, second = temporal_fold_indices(
+        starts, starts + 1, starts % 2, recording_n_samples=100,
+        sampling_rate=1, n_classes=2, label_bounds=(starts - 1, starts + 1),
+    )
+    # At the 30% cut the first label starts too early. The other fold has no cut there.
+    assert first["temporal_split"]["eligible_class_counts"]["test"] == [2, 3]
+    assert 0 not in first["indices"]["test"]
+    assert 0 in second["indices"]["train"]
+
+
 def test_pre_onset_window_protects_its_full_support(subject):
     folds = generate_splits_within_session(
         subject,

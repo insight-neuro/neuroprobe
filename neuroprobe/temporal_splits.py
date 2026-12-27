@@ -18,6 +18,7 @@ def temporal_fold_indices(
     random_seed=42,
     max_samples=None,
     target_only=False,
+    label_bounds=None,
 ):
     """Select recording-time folds from full candidate windows expressed as raw sample indices.
 
@@ -29,6 +30,7 @@ def temporal_fold_indices(
     return one validation/test fold with a midpoint cut and half the budget
     per split. Empty/missing classes produce an empty split, without moving events
     across blocks or silently dropping fold IDs. Bounds are half-open.
+    Optional label_bounds are per-candidate (start, end) arrays in recording samples.
     """
     for name, value in (
         ("recording_n_samples", recording_n_samples),
@@ -129,6 +131,9 @@ def temporal_fold_indices(
             blocks[split] = [lo, hi]
             # Compare against padded bounds so unsigned sample indices cannot wrap.
             keep = (start >= lo + extra) & (end <= hi - extra)
+            if label_bounds is not None:
+                label_start, label_end = label_bounds
+                keep &= (label_start >= lo) & (label_end <= hi)
             by_class = [
                 np.flatnonzero(keep & (labels == label)) for label in range(n_classes)
             ]
