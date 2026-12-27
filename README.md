@@ -107,13 +107,14 @@ In Neuroprobe 0.2.0, cross-session and cross-subject evaluation split the target
 recording at 50% of its duration. Validation uses the earlier half and test uses
 the later half. Each fold includes `train_dataset`, `val_dataset`, `test_dataset`
 and `temporal_split` with the exact target bounds and class counts.
-Adjacent blocks share a boundary with no extra gap. Each neural window, its
-requested context and the Delta Frame Brightness label window (when applicable)
-must fit inside one block. Each half is balanced separately. Donor recordings
-keep their own training budgets. Within-session folds retain the 30% and 70%
-cuts with the opposite half reserved for training.
+Adjacent blocks share a boundary with no extra gap. The neural window and any
+Delta Frame Brightness label window must fit inside a single block.
+Each half is balanced separately. Donor recordings keep their own training
+budgets. Within-session folds retain the 30% and 70% cuts with the opposite
+half reserved for training.
 
-Use `--temporal-context-width-s` to specify the total centered context in seconds.
+Models that need extra context must use only data from the assigned block.
+Pad or mask missing context at the boundary and keep every selected example.
 Class balancing uses the fixed benchmark seed (42) independently of the model
 `--seed`. Keep results from the earlier index-based splits separate.
 

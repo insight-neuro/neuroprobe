@@ -46,8 +46,6 @@ parser.add_argument('--lite', action='store_true', help='Whether to use the lite
 parser.add_argument('--electrodes', type=str, default='all', help='Electrode labels to evaluate on. If multiple, separate with commas.')
 parser.add_argument('--classifier_type', type=str, choices=['linear', 'cnn', 'transformer', 'mlp'], default='linear', help='Type of classifier to use for evaluation')
 parser.add_argument('--binary_tasks', type=lambda x: x.lower() == 'true', default=True, help='Whether to use binary classification for tasks that support it')
-parser.add_argument('--temporal-context-width-s', type=float, default=None,
-                    help='Total centered preprocessing support; default: extracted window duration')
 args = parser.parse_args()
 
 eval_names = args.eval_name.split(',') if ',' in args.eval_name else [args.eval_name]
@@ -85,7 +83,6 @@ split_options = dict(
     start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
     lite=lite, binary_tasks=binary_tasks,
-    context_width_s=args.temporal_context_width_s,
     max_samples=3500,
 )
 

@@ -25,7 +25,8 @@ def test_real_splits_containment_balancing_and_no_signal_read(subject, width):
         "speech",
         lite=False,
         output_indices=True,
-        context_width_s=width,
+        start_neural_data_before_word_onset=(width - 1) * 1024,
+        end_neural_data_after_word_onset=(width + 1) * 1024,
     )
     assert len(folds) == 2
     for fold in folds:
@@ -40,11 +41,7 @@ def test_real_splits_containment_balancing_and_no_signal_read(subject, width):
             labels = [sample["label"] for sample in ds]
             assert labels.count(0) == labels.count(1) > 0
             lo, hi = meta["blocks_samples"][split]
-            assert all(
-                a - (width - 1) * 1024 >= lo and b + (width - 1) * 1024 <= hi
-                for a, b in bounds
-            )
-            assert all(b - a == 2048 for a, b in bounds)
+            assert all(lo <= a < b <= hi and b - a == width * 2048 for a, b in bounds)
     assert subject.neural_data_cache == {}
     assert subject.h5_files == {}
 
@@ -195,16 +192,8 @@ def test_standalone_dataset_keeps_historical_interleaving(subject):
     assert labels.tolist() == [item["label"] for item in ds]
 
 
-@pytest.mark.parametrize(
-    "options",
-    [
-        dict(context_width_s=0.5),
-        dict(context_width_s=float("nan")),
-        dict(max_samples=0),
-    ],
-)
-def test_invalid_temporal_parameters(options):
-    with pytest.raises(ValueError):
+def test_invalid_sample_budget():
+    with pytest.raises(ValueError, match="max_samples"):
         temporal_fold_indices(
             np.array([1, 3]),
             np.array([3, 5]),
@@ -212,7 +201,7 @@ def test_invalid_temporal_parameters(options):
             recording_n_samples=100,
             sampling_rate=2,
             n_classes=2,
-            **options,
+            max_samples=0,
         )
 
 
@@ -305,16 +294,14 @@ def test_window_notch_does_not_depend_on_heldout_signal(subject, tmp_path):
 
 @pytest.mark.parametrize("sample_dtype", [np.uint32, np.uint64])
 def test_unsigned_support_exclusion_matches_signed_indices(sample_dtype):
-    kwargs = dict(
-        recording_n_samples=100, sampling_rate=1, n_classes=2, context_width_s=15
-    )
+    kwargs = dict(recording_n_samples=100, sampling_rate=1, n_classes=2)
     labels = np.array([0, 1])
     signed = temporal_fold_indices(
-        np.array([0, 10]), np.array([1, 11]), labels, **kwargs
+        np.array([0, 45]), np.array([10, 55]), labels, **kwargs
     )
     unsigned = temporal_fold_indices(
-        np.array([0, 10], dtype=sample_dtype),
-        np.array([1, 11], dtype=sample_dtype),
+        np.array([0, 45], dtype=sample_dtype),
+        np.array([10, 55], dtype=sample_dtype),
         labels,
         **kwargs,
     )
@@ -327,7 +314,7 @@ def test_unsigned_support_exclusion_matches_signed_indices(sample_dtype):
             )
 
 
-@pytest.mark.parametrize("setting", ["random_seed", "gap_s"])
+@pytest.mark.parametrize("setting", ["random_seed", "gap_s", "context_width_s"])
 def test_public_temporal_generator_rejects_benchmark_overrides(subject, setting):
     with pytest.raises(TypeError, match=setting):
         generate_splits_within_session(subject, 1, "speech", **{setting: 1})

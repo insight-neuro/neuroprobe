@@ -63,8 +63,6 @@ def test_cross_examples_validate_on_early_windows_only(
         "--classifier_type",
         "mlp",
         "--only_1second",
-        "--temporal-context-width-s",
-        "3",
         "--seed",
         "17",
         "--preprocess.type",
@@ -88,7 +86,7 @@ def test_cross_examples_validate_on_early_windows_only(
     meta = fold["temporal_split"]
     assert meta["gap_s"] == 0
     assert meta["balance_seed"] == 42
-    assert meta["context_width_s"] == 3
+    assert meta["support_padding_samples"] == 0
     assert meta["blocks_samples"] == {
         "val": [0, 50 * 2048],
         "test": [50 * 2048, 100 * 2048],

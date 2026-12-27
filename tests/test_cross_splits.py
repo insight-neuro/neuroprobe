@@ -14,7 +14,9 @@ from neuroprobe.temporal_splits import temporal_fold_indices
 def test_midpoint_and_donor_selection(cross_subjects, mode):
     target = cross_subjects[1]
     options = dict(
-        output_indices=True, context_width_s=9, max_samples=40
+        output_indices=True, max_samples=40,
+        start_neural_data_before_word_onset=4 * 2048,
+        end_neural_data_after_word_onset=5 * 2048,
     )
     if mode == "session":
         (fold,) = generate_splits_cross_session(target, 1, "speech", **options)
@@ -27,7 +29,7 @@ def test_midpoint_and_donor_selection(cross_subjects, mode):
 
     train = fold["train_dataset"]
     reference = BrainTreebankSubjectTrialBenchmarkDataset(
-        donor, trial, torch.float32, "speech", output_indices=True, max_samples=40
+        donor, trial, torch.float32, "speech", **options
     )
     assert train.subject is donor and train.trial_id == trial
     assert len(train) == len(reference) == 40
@@ -52,7 +54,7 @@ def test_midpoint_and_donor_selection(cross_subjects, mode):
         lo, hi = ds.temporal_block_samples
         assert np.bincount([item["label"] for item in ds]).tolist() == [10, 10]
         assert all(
-            lo + 4 * 2048 <= a < b <= hi - 4 * 2048
+            lo <= a < b <= hi and b - a == 9 * 2048
             for a, b in (item["data"] for item in ds)
         )
     assert not target.neural_data_cache and not donor.neural_data_cache

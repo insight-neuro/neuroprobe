@@ -15,7 +15,6 @@ def temporal_fold_indices(
     recording_n_samples,
     sampling_rate,
     n_classes,
-    context_width_s=None,
     max_samples=None,
     target_only=False,
     label_bounds=None,
@@ -51,13 +50,6 @@ def temporal_fold_indices(
         or sampling_rate <= 0
     ):
         raise ValueError("sampling_rate must be positive and finite")
-    if context_width_s is not None and (
-        isinstance(context_width_s, bool)
-        or not isinstance(context_width_s, Real)
-        or not np.isfinite(context_width_s)
-        or context_width_s <= 0
-    ):
-        raise ValueError("context_width_s must be positive and finite or None")
     start, end, labels = np.asarray(start), np.asarray(end), np.asarray(labels)
     if start.ndim != 1 or end.shape != start.shape or labels.shape != start.shape:
         raise ValueError(
@@ -76,17 +68,6 @@ def temporal_fold_indices(
     widths = end - start
     if len(widths) and np.any(widths != widths[0]):
         raise ValueError("Candidate target windows must have one common duration")
-    if (
-        context_width_s is not None
-        and len(widths)
-        and context_width_s * sampling_rate < widths[0]
-    ):
-        raise ValueError("context_width_s cannot be shorter than the target window")
-    extra = (
-        0
-        if context_width_s is None or not len(widths)
-        else int(np.ceil((context_width_s * sampling_rate - widths[0]) / 2))
-    )
     if not isinstance(target_only, bool):
         raise TypeError("target_only must be a bool")
     layouts = (
@@ -114,8 +95,7 @@ def temporal_fold_indices(
             if hi <= lo:
                 raise ValueError("Recording too short to form distinct temporal blocks")
             blocks[split] = [lo, hi]
-            # Compare against padded bounds so unsigned sample indices cannot wrap.
-            keep = (start >= lo + extra) & (end <= hi - extra)
+            keep = (start >= lo) & (end <= hi)
             if label_bounds is not None:
                 label_start, label_end = label_bounds
                 keep &= (label_start >= lo) & (label_end <= hi)
@@ -143,12 +123,11 @@ def temporal_fold_indices(
                     "recording_bounds_samples": [0, int(recording_n_samples)],
                     "blocks_samples": blocks,
                     "sampling_rate": float(sampling_rate),
-                    "context_width_s": None
-                    if context_width_s is None
-                    else float(context_width_s),
+                    # Keep default-run metadata compatible with earlier results.
+                    "context_width_s": None,
                     "gap_s": 0.0,
                     "target_window_samples": int(widths[0]) if len(widths) else None,
-                    "support_padding_samples": extra,
+                    "support_padding_samples": 0,
                     "balance_seed": NEUROPROBE_GLOBAL_RANDOM_SEED,
                     "max_samples": None if max_samples is None else int(max_samples),
                     "split_caps": caps,

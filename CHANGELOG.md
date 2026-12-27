@@ -4,13 +4,13 @@
 
 ### Changed
 - Cross-session and cross-subject evaluation divide the target recording at
-  its midpoint. Complete windows and context must fit inside one half before
-  balancing. Donors keep a separate budget.
+  its midpoint. Complete windows must fit inside one half before balancing.
+  Donors keep a separate budget.
 - Within-session temporal folds use validation/test cuts at 30% and 70% of
   recording time, with the training half fixed at 50%. Balancing and tier caps
   still happen after assigning complete windows to blocks. Minimum-count
   eligibility remains the responsibility of downstream evaluation.
-- Split metadata records recording bounds, context width and selection
+- Split metadata records recording bounds, neural window length and selection
   counts. Downstream preparation owns its prepared-data release identity.
 - Example result directories include the package version and temporal settings.
   Recompute scores for 0.2.0 and keep historical results separate.
