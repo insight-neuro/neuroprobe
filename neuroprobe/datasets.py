@@ -289,6 +289,25 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         else:
             raise ValueError(f"Invalid eval_name: {eval_name}")
 
+        # Require the neural window and brightness fit to lie in one playback
+        # interval before either donor sampling or temporal fold selection.
+        self.brightness_radius = 0
+        if eval_name == "delta_frame_brightness":
+            # The furthest frame edge after rounding is 0.521355 s from onset.
+            rate = 1024 if (self.subject_id, self.trial_id) == (9, 0) else SAMPLING_RATE
+            self.brightness_radius = int(np.ceil(0.522 * rate))
+        before = max(self.start_neural_data_before_word_onset, self.brightness_radius)
+        after = max(self.end_neural_data_after_word_onset, self.brightness_radius)
+        with np.load(os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "playback_intervals.npz")) as playback:
+            intervals = playback[f"subject{self.subject_id}_trial{self.trial_id}"]
+        for label, indices in self.label_indices.items():
+            frame = self.nonverbal_df if eval_name in ("onset", "speech") and label == 0 else self.all_words_df
+            onsets = frame.iloc[indices]["est_idx"].to_numpy()
+            keep = np.zeros(len(onsets), dtype=bool)
+            for lo, hi in intervals:
+                keep |= (onsets - before >= lo) & (onsets + after <= hi)
+            self.label_indices[label] = np.asarray(indices, dtype=np.int64)[keep]
+
         self.n_classes = len(self.label_indices)
         self.candidate_samples = None
         if defer_selection:
