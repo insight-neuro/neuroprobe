@@ -22,7 +22,7 @@ declare -a subjects=(1 1 2 2 3 3 4 4 7 7 10 10)
 declare -a trials=(1 2 0 4 0 1 0 1 0 1 0 1)
 
 declare -a eval_names=(
-    "frame_brightness"
+    "delta_frame_brightness"
     "global_flow"
     "local_flow"
     "face_num"

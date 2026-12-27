@@ -11,7 +11,7 @@ from .braintreebank_subject import BrainTreebankSubject
 single_float_variables_name_remapping = {
     "pitch": "enhanced_pitch", #"pitch",
     "volume": "rms", #"rms",
-    "frame_brightness": "mean_pixel_brightness",
+    "delta_frame_brightness": "delta_frame_brightness",
     "global_flow": "max_global_magnitude",
     "local_flow": "max_vector_magnitude",
     "delta_volume": "delta_rms",
@@ -28,6 +28,24 @@ classification_variables = list(classification_variables_name_remapping.values()
 all_tasks = single_float_variables + ["onset", "speech"] + ["face_num", "word_gap", "word_index"] + classification_variables
 
 
+def _brightness_percentiles(words):
+    """Rank absolute one-second slopes among words with similar optical flow."""
+    def percentile(values):
+        # Strict ranks give tied values the same percentile, as for other scalars.
+        return np.searchsorted(np.sort(values), values) / len(values)
+
+    # Cross global and local motion quartiles to form up to 16 strata per recording.
+    global_bin = (4 * percentile(words["max_global_magnitude"].to_numpy())).astype(int)
+    local_bin = (4 * percentile(words["max_vector_magnitude"].to_numpy())).astype(int)
+    groups = global_bin + 4 * local_bin
+    slopes = words["delta_frame_brightness"].to_numpy()
+    ranks = np.empty(len(words))
+    for group in np.unique(groups):
+        mask = groups == group
+        ranks[mask] = percentile(slopes[mask])
+    return ranks
+
+
 class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
     def __init__(self, subject, trial_id, dtype, eval_name, output_indices=False, binary_tasks=True,
                  start_neural_data_before_word_onset=START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE, end_neural_data_after_word_onset=END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE,
@@ -39,7 +57,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             dtype (torch.dtype): the data type of the returned data
             eval_name (str): the name of the variable to evaluate on
                 Options for eval_name (from the Neuroprobe paper):
-                    frame_brightness, global_flow, local_flow, face_num, volume, pitch, delta_volume, 
+                    delta_frame_brightness, global_flow, local_flow, face_num, volume, pitch, delta_volume,
                     speech, onset, gpt2_surprisal, word_length, word_gap, word_index, word_head_pos, word_part_speech
             lite (bool, optional): if True, the eval is Neuroprobe (the default), otherwise it is Neuroprobe-Full
             nano (bool, optional): if True, the eval is Neuroprobe-Nano, otherwise it is Neuroprobe-Lite (if lite is True - this is the default)
@@ -116,6 +134,15 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
 
         self.movie_name = BRAINTREEBANK_SUBJECT_TRIAL_MOVIE_NAME_MAPPING[f"{self.subject.subject_identifier}_{self.trial_id}"]
         
+        if eval_name == "delta_frame_brightness":
+            # Magnitude of the least-squares slope of mean HSV value over ±0.5 s from onset.
+            # Playback interruptions differ between recordings of the same movie.
+            path = os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "delta_frame_brightness.npz")
+            with np.load(path) as features:
+                values = features[f"subject{self.subject_id}_trial{self.trial_id}"]
+            self.all_words_df[eval_name] = values[self.all_words_df["original_index"].to_numpy()]
+            self.all_words_df = self.all_words_df.dropna(subset=[eval_name]).reset_index(drop=True)
+
         # Add the original features from braintreebank to the all_words_df
         transcript_file_format = os.path.join(ROOT_DIR, f'transcripts/{self.movie_name}/features.csv')
         original_features_df = pd.read_csv(transcript_file_format.format(self.movie_name)).set_index('Unnamed: 0')
@@ -150,7 +177,10 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
                 all_labels = self.all_words_df[self.eval_name_remapped].to_numpy()
 
             # Get indices for words in top and bottom quartiles
-            label_percentiles = np.array([np.mean(all_labels < x) for x in all_labels])
+            if eval_name == "delta_frame_brightness":
+                label_percentiles = _brightness_percentiles(self.all_words_df)
+            else:
+                label_percentiles = np.array([np.mean(all_labels < x) for x in all_labels])
             if self.binary_tasks:
                 self.label_indices = {
                     1: np.where(label_percentiles > 0.75)[0],

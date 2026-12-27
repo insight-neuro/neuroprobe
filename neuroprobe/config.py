@@ -79,7 +79,7 @@ NEUROPROBE_TASKS_MAPPING = {
     'word_length': 'Word Length',
     'global_flow': 'Global Optical Flow',
     'local_flow': 'Local Optical Flow',
-    'frame_brightness': 'Frame Brightness',
+    'delta_frame_brightness': 'Delta Frame Brightness',
     'face_num': 'Number of Faces',
 }
 NEUROPROBE_TASKS = list(NEUROPROBE_TASKS_MAPPING.keys())
