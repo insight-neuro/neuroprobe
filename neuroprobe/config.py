@@ -33,7 +33,7 @@ assert NEURAL_DATA_NONVERBAL_WINDOW_OVERLAP >= 0 and NEURAL_DATA_NONVERBAL_WINDO
 # Define a global random seed for reproducibility. This number is used in the dataset class. Do not modify this!
 NEUROPROBE_GLOBAL_RANDOM_SEED = 42  
 
-# Standardizing pretraining and evaluation subjects and trials
+# Fixed cross-subject donor for Nano and Full
 DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID = 2, 4
 # Define the maximum number of samples to use for the lite datasetq
 NEUROPROBE_LITE_MAX_SAMPLES = 3500
@@ -46,6 +46,16 @@ NEUROPROBE_LITE_SUBJECT_TRIALS = [ # structured as (subject_id, trial_id)
     (7, 0), (7, 1),
     (10, 0), (10, 1)
 ]
+
+# Each Lite recording trains the other member of its pair, in both directions.
+NEUROPROBE_LITE_CROSS_SUBJECT_PAIRS = (
+    ((1, 1), (2, 0)),
+    ((2, 4), (4, 0)),
+    ((4, 1), (3, 0)),
+    ((3, 1), (7, 0)),
+    ((7, 1), (10, 1)),
+    ((10, 0), (1, 2)),
+)
 
 # NOTE: Neuroprobe = Neutoprobe Lite. Lite is the default.
 NEUROPROBE_MAX_SAMPLES = NEUROPROBE_LITE_MAX_SAMPLES
