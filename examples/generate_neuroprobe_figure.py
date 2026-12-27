@@ -90,7 +90,6 @@ task_name_mapping = {
 
     'word_length': 'Word Length',
     'global_flow': 'Global Optical Flow',
-    'local_flow': 'Local Optical Flow',
     'delta_frame_brightness': 'Delta Frame Brightness',
     'face_num': 'Number of Faces',
     

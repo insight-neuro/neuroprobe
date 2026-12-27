@@ -23,7 +23,6 @@ declare -a trials=(1 2 0 4 0 1 0 1 0 1 0 1)
 declare -a eval_names=(
     "delta_frame_brightness"
     "global_flow"
-    "local_flow"
     "face_num"
     "volume"
     "pitch"

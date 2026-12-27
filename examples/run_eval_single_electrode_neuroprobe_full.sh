@@ -7,7 +7,7 @@
 #SBATCH -t 48:00:00
 #####SBATCH --constraint=24GB
 #SBATCH --exclude=dgx001,dgx002
-#SBATCH --array=1-780
+#SBATCH --array=1-728
 #SBATCH --output data/logs/%A_%a.out # STDOUT
 #SBATCH --error data/logs/%A_%a.err # STDERR
 #SBATCH -p use-everything
@@ -25,7 +25,6 @@ declare -a trials=(0 1 2 0 1 2 3 4 5 6 0 1 2 0 1 2 0 0 1 4 0 1 0 0 0 1)
 declare -a eval_names=(
     "delta_frame_brightness"
     "global_flow"
-    "local_flow"
     "face_num"
     "volume"
     "pitch"
