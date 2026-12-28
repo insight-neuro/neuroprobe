@@ -299,6 +299,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         after = max(self.end_neural_data_after_word_onset, self.brightness_radius)
         with open(os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "playback_intervals.json"), encoding="utf-8") as playback:
             intervals = json.load(playback)[f"subject{self.subject_id}_trial{self.trial_id}"]
+        self.playback_span = (intervals[0][0], intervals[-1][1])
         for label, indices in self.label_indices.items():
             frame = self.nonverbal_df if eval_name in ("onset", "speech") and label == 0 else self.all_words_df
             onsets = frame.iloc[indices]["est_idx"].to_numpy()
