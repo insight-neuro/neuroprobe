@@ -29,8 +29,8 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
                           binary_tasks=True,
                           output_indices=False, # if True, the dataset will return the window indices instead of the neural data
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
-                          end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
+                          start_neural_data_before_word_onset=None,
+                          end_neural_data_after_word_onset=None,
                           max_samples=None):
     """Generate train/test splits for Cross-Subject evaluation.
 
@@ -51,8 +51,8 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
 
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
-        start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
-        end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
+        start_neural_data_before_word_onset (int, optional): Native target samples before word onset.
+        end_neural_data_after_word_onset (int, optional): Native target samples after word onset.
         max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
 
     Returns:
@@ -91,8 +91,8 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
                           binary_tasks=True,
                           output_indices=False, # if True, the dataset will return the window indices instead of the neural data
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
-                          end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
+                          start_neural_data_before_word_onset=None,
+                          end_neural_data_after_word_onset=None,
                           max_samples=None, include_all_other_trials=False):
     """Generate train/test splits for Cross-Session evaluation.
 
@@ -108,8 +108,8 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
 
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
-        start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
-        end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
+        start_neural_data_before_word_onset (int, optional): Native target samples before word onset.
+        end_neural_data_after_word_onset (int, optional): Native target samples after word onset.
         max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
         include_all_other_trials (bool, optional): Pool eligible donors instead of using the first eligible trial.
     Returns:
@@ -147,7 +147,13 @@ def _transfer_fold(target, sources, max_samples, options):
     cap = None if max_samples is None else max_samples // len(sources)
     folds = []
     for subject, trial in sources:
-        fold, = _recording_folds(subject, trial, source=True, max_samples=cap, **options)
+        # Express the target duration in the donor's native samples.
+        ratio = get_sampling_rate(subject.subject_id, trial) / target["temporal_split"]["sampling_rate"]
+        source_options = options.copy()
+        for key in ("start_neural_data_before_word_onset", "end_neural_data_after_word_onset"):
+            if options[key] is not None:
+                source_options[key] = round(options[key] * ratio)
+        fold, = _recording_folds(subject, trial, source=True, max_samples=cap, **source_options)
         folds.append(fold)
     result = dict(target)
     result["temporal_split"] = dict(target["temporal_split"], sources=[f["temporal_split"] for f in folds])
@@ -163,8 +169,8 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
                           binary_tasks=True,
                           output_indices=False, # if True, the dataset will return the window indices instead of the neural data
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
-                          end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
+                          start_neural_data_before_word_onset=None,
+                          end_neural_data_after_word_onset=None,
                           max_samples=None):
     """Generate train/test splits for Within Session evaluation.
 
@@ -183,8 +189,8 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
         # Dataset parameters
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
-        start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
-        end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
+        start_neural_data_before_word_onset (int, optional): Native target samples before word onset.
+        end_neural_data_after_word_onset (int, optional): Native target samples after word onset.
         max_samples (int, optional): Total per-fold budget, divided across train/val/test. Defaults to tier limits: none for Full, 3500 for Lite, 1000 for Nano.
 
     Returns:
@@ -212,9 +218,11 @@ def _recording_folds(test_subject, test_trial_id, *, target_only=False, source=F
         raise ValueError("max_samples must be a positive integer or None")
     for name, value in (("start_neural_data_before_word_onset", start_neural_data_before_word_onset),
                         ("end_neural_data_after_word_onset", end_neural_data_after_word_onset)):
+        if value is None:
+            continue
         if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
             raise ValueError(f"{name} must be a nonnegative integer sample count")
-    if start_neural_data_before_word_onset + end_neural_data_after_word_onset == 0:
+    if not start_neural_data_before_word_onset and end_neural_data_after_word_onset == 0:
         raise ValueError("The target window must contain at least one sample")
     dataset = BrainTreebankSubjectTrialBenchmarkDataset(
         test_subject, test_trial_id, **dataset_options,
@@ -233,7 +241,7 @@ def _recording_folds(test_subject, test_trial_id, *, target_only=False, source=F
     label_bounds = None
     radius = dataset.brightness_radius
     if radius:
-        onsets = starts + start_neural_data_before_word_onset
+        onsets = starts + dataset.start_neural_data_before_word_onset
         label_bounds = (onsets - radius, onsets + radius)
     recording_n_samples = test_subject.get_trial_n_samples(test_trial_id)
     if dataset.cache_window_to is not None:
@@ -244,7 +252,7 @@ def _recording_folds(test_subject, test_trial_id, *, target_only=False, source=F
     # retain empty splits with explicit class counts rather than raising here.
     folds = temporal_fold_indices(
         starts, ends, labels, recording_n_samples=recording_n_samples,
-        sampling_rate=SAMPLING_RATE, n_classes=dataset.n_classes,
+        sampling_rate=dataset.sampling_rate, n_classes=dataset.n_classes,
         max_samples=budget if budget else None, target_only=target_only,
         source_span=dataset.playback_span if source else None,
         label_bounds=label_bounds,

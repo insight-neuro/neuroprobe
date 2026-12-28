@@ -12,6 +12,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from neuroprobe.config import *
 
 def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
+    rate = get_sampling_rate(sub_id, trial_id)
     # Data frames column IDs
     start_col, end_col = 'start', 'end'
     trig_time_col, trig_idx_col, est_idx_col, est_end_idx_col = 'movie_time', 'index', 'est_idx', 'est_end_idx'
@@ -116,11 +117,11 @@ def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
         # Vectorized sample index calculation
         w_df[est_idx_col] = np.round(
             t_df.loc[start_indices, trig_idx_col].values + 
-            (w_df[start_col].values - t_df.loc[start_indices, trig_time_col].values) * SAMPLING_RATE
+            (w_df[start_col].values - t_df.loc[start_indices, trig_time_col].values) * rate
         )
         w_df[est_end_idx_col] = np.round(
             t_df.loc[end_indices, trig_idx_col].values + 
-            (w_df[end_col].values - t_df.loc[end_indices, trig_time_col].values) * SAMPLING_RATE
+            (w_df[end_col].values - t_df.loc[end_indices, trig_time_col].values) * rate
         )
         return w_df
 
@@ -129,8 +130,8 @@ def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
 
     # Remove words that would create invalid windows (too close to the start or end of the trial)
     total_samples = trigs_df.loc[len(trigs_df) - 1, trig_idx_col]
-    valid_words = (words_df[est_idx_col] >= int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE)) & \
-                 (words_df[est_end_idx_col] <= int(total_samples - END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE))
+    valid_words = (words_df[est_idx_col] >= int(START_NEURAL_DATA_BEFORE_WORD_ONSET * rate)) & \
+                 (words_df[est_end_idx_col] <= int(total_samples - END_NEURAL_DATA_AFTER_WORD_ONSET * rate))
     words_df = words_df[valid_words].reset_index(drop=True)
 
     # Keep only the columns that were added in the code and the original index
@@ -147,12 +148,13 @@ def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
 
 
 def obtain_nonverbal_df(sub_id, trial_id, words_df, verbose=True, save_to_dir=None):
+    rate = get_sampling_rate(sub_id, trial_id)
     # Data frames column IDs
     start_col, end_col, lbl_col = 'start', 'end', 'pos'
     trig_time_col, trig_idx_col, est_idx_col, est_end_idx_col = 'movie_time', 'index', 'est_idx', 'est_end_idx'
     word_time_col, word_text_col, is_onset_col, is_offset_col = 'word_time', 'text', 'is_onset', 'is_offset'
 
-    window_length = int((START_NEURAL_DATA_BEFORE_WORD_ONSET + END_NEURAL_DATA_AFTER_WORD_ONSET) * SAMPLING_RATE)
+    window_length = int((START_NEURAL_DATA_BEFORE_WORD_ONSET + END_NEURAL_DATA_AFTER_WORD_ONSET) * rate)
 
     trigger_times_file = os.path.join(ROOT_DIR, f'subject_timings/sub_{sub_id}_trial{trial_id:03}_timings.csv')
     trigs_df = pd.read_csv(trigger_times_file)
@@ -165,8 +167,8 @@ def obtain_nonverbal_df(sub_id, trial_id, words_df, verbose=True, save_to_dir=No
         next_word = words_df.iloc[i+1]
         
         # Calculate gap between current word offset and next word onset
-        current_word_offset = int(current_word[est_end_idx_col] + int((NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME+START_NEURAL_DATA_BEFORE_WORD_ONSET) * SAMPLING_RATE))
-        next_word_onset = int(next_word[est_idx_col] - int((NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME+END_NEURAL_DATA_AFTER_WORD_ONSET) * SAMPLING_RATE))
+        current_word_offset = int(current_word[est_end_idx_col] + int((NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME+START_NEURAL_DATA_BEFORE_WORD_ONSET) * rate))
+        next_word_onset = int(next_word[est_idx_col] - int((NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME+END_NEURAL_DATA_AFTER_WORD_ONSET) * rate))
         gap_samples = next_word_onset - current_word_offset
 
         window_start_sample = current_word_offset
@@ -176,8 +178,8 @@ def obtain_nonverbal_df(sub_id, trial_id, words_df, verbose=True, save_to_dir=No
         while (gap_samples >= window_length) and (window_end_sample <= total_samples):
             # Add new row to nonverbal_df with window start/end times and sample indices
             nonverbal_windows.append({
-                start_col: window_start_sample / SAMPLING_RATE,
-                end_col: window_end_sample / SAMPLING_RATE, 
+                start_col: window_start_sample / rate,
+                end_col: window_end_sample / rate,
                 est_idx_col: window_start_sample,
                 est_end_idx_col: window_end_sample
             })

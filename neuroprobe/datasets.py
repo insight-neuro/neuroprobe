@@ -47,7 +47,7 @@ def _brightness_percentiles(words):
 
 class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
     def __init__(self, subject, trial_id, dtype, eval_name, output_indices=False, binary_tasks=True,
-                 start_neural_data_before_word_onset=START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE, end_neural_data_after_word_onset=END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE,
+                 start_neural_data_before_word_onset=None, end_neural_data_after_word_onset=None,
                  lite=True, nano=False, random_seed=NEUROPROBE_GLOBAL_RANDOM_SEED, output_dict=True, max_samples=None, always_cache_full_subject=False, defer_selection=False):
         """
         Args:
@@ -76,8 +76,8 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
                     "electrode_labels": the labels of the electrodes
                 If False, the dataset will output a tuple (input, label) or ((index_from, index_to), label) directly
             
-            start_neural_data_before_word_onset (int, optional): the number of samples to start the neural data before each word onset (defaults to START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE)
-            end_neural_data_after_word_onset (int, optional): the number of samples to end the neural data after each word onset (defaults to END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE)
+            start_neural_data_before_word_onset (int, optional): native samples before each onset (default 0 seconds)
+            end_neural_data_after_word_onset (int, optional): native samples after each onset (default 1 second)
             random_seed (int, optional): seed for random operations within this dataset (defaults to NEUROPROBE_GLOBAL_RANDOM_SEED)
             max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
             always_cache_full_subject (bool, optional): if True, the dataset will always cache the full subject's neural data (defaults to False)
@@ -97,6 +97,11 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         self.dtype = dtype
         self.binary_tasks = binary_tasks
         self.output_indices = output_indices
+        self.sampling_rate = get_sampling_rate(self.subject_id, trial_id)
+        if start_neural_data_before_word_onset is None:
+            start_neural_data_before_word_onset = int(START_NEURAL_DATA_BEFORE_WORD_ONSET * self.sampling_rate)
+        if end_neural_data_after_word_onset is None:
+            end_neural_data_after_word_onset = int(END_NEURAL_DATA_AFTER_WORD_ONSET * self.sampling_rate)
         self.start_neural_data_before_word_onset = start_neural_data_before_word_onset
         self.end_neural_data_after_word_onset = end_neural_data_after_word_onset
         self.lite = lite
@@ -131,7 +136,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         words_df_path = os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, f"subject{self.subject_id}_trial{self.trial_id}_words_df.csv")
         nonverbal_df_path = os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, f"subject{self.subject_id}_trial{self.trial_id}_nonverbal_df.csv")
         self.all_words_df = pd.read_csv(words_df_path)
-        if (self.subject_id, self.trial_id) in ((1, 2), (2, 4), (10, 1)):
+        if (self.subject_id, self.trial_id) in ((1, 2), (2, 4), (10, 1), (9, 0)):
             # Rebuilt together by analyses.process_subjects_trials.correct_timing.
             key = f"subject{self.subject_id}_trial{self.trial_id}"
             with np.load(os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "corrected_timing.npz")) as timing:
@@ -293,8 +298,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         self.brightness_radius = 0
         if eval_name == "delta_frame_brightness":
             # The furthest frame edge after rounding is 0.521355 s from onset.
-            rate = 1024 if (self.subject_id, self.trial_id) == (9, 0) else SAMPLING_RATE
-            self.brightness_radius = int(np.ceil(0.522 * rate))
+            self.brightness_radius = int(np.ceil(0.522 * self.sampling_rate))
         before = max(self.start_neural_data_before_word_onset, self.brightness_radius)
         after = max(self.end_neural_data_after_word_onset, self.brightness_radius)
         with open(os.path.join(SAVE_SUBJECT_TRIAL_DF_DIR, "playback_intervals.json"), encoding="utf-8") as playback:
@@ -403,7 +407,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
                     "dataset_identifier": "braintreebank",
                     "subject_id": self.subject.subject_id,
                     "trial_id": self.trial_id,
-                    "sampling_rate": 2048,
+                    "sampling_rate": self.sampling_rate,
                 }
             }
         else:
