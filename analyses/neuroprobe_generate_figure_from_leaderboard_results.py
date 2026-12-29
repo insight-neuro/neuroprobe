@@ -12,14 +12,18 @@ import argparse
 parser = argparse.ArgumentParser(description='Create performance figure for Neuroprobe leaderboard submissions')
 parser.add_argument('--split_type', type=str, default='CrossSession',
                     help='Split type to use (WithinSession or CrossSession or CrossSubject)')
-parser.add_argument('--leaderboard_dir', type=str, default='leaderboard/v0.1',
+parser.add_argument('--leaderboard_dir', type=str, default=None,
                     help='Path to the leaderboard directory containing model submission folders')
-parser.add_argument('--output_dir', type=str, default='analyses/figures',
+parser.add_argument('--output_dir', type=str, default=None,
                     help='Directory to write figures, tables, and JSON output to')
+parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper model set and layout')
 args = parser.parse_args()
+if args.paper_v02:
+    from leaderboard_v02 import paper_models, plot_tasks
+    plt.rcParams['pdf.fonttype'] = 42
 split_type = args.split_type
-leaderboard_dir = args.leaderboard_dir
-output_dir = args.output_dir
+leaderboard_dir = args.leaderboard_dir or ('leaderboard/v0.2' if args.paper_v02 else 'leaderboard/v0.1')
+output_dir = args.output_dir or ('analyses/figures/v0.2' if args.paper_v02 else 'analyses/figures')
 
 # Map the CLI split-type names to the folder names used inside each leaderboard submission.
 split_type_to_folder = {
@@ -57,8 +61,10 @@ task_name_mapping = {
 
     'word_length': 'Word Length',
     'global_flow': 'Global Optical Flow',
-    'local_flow': 'Local Optical Flow',
-    'frame_brightness': 'Frame Brightness',
+    **({'delta_frame_brightness': 'Delta Frame Brightness'} if args.paper_v02 else {
+        'local_flow': 'Local Optical Flow',
+        'frame_brightness': 'Frame Brightness',
+    }),
     'face_num': 'Number of Faces',
 }
 
@@ -94,6 +100,8 @@ def discover_models(leaderboard_dir, split_folder):
             continue
         with open(metadata_path, 'r') as f:
             metadata = json.load(f)
+        if str(metadata.get('neuroprobe_version')).startswith('0.2.') != args.paper_v02:
+            raise ValueError(f'{metadata_path}: use --paper-v02 with v0.2 submissions only')
         model_name = metadata.get('model_name') or os.path.basename(submission_path)
         models.append({
             'name': model_name,
@@ -106,6 +114,11 @@ def discover_models(leaderboard_dir, split_folder):
     return models
 
 models = discover_models(leaderboard_dir, split_folder)
+if args.paper_v02:
+    expected = paper_models(split_type)
+    models = [m for m in models if m['name'] in expected]
+    if len(models) != len(expected) or {m['name'] for m in models} != expected:
+        raise ValueError(f'Expected one v0.2 paper submission per model for {split_type}')
 if not models:
     raise SystemExit(f'No leaderboard submissions found with a {split_folder!r} subfolder under {leaderboard_dir!r}.')
 print(f'Found {len(models)} leaderboard submissions for split {split_type} ({split_folder}).')
@@ -147,13 +160,19 @@ def parse_results_leaderboard(model):
         for subject_trial_key, entry in evaluation_results.items():
             try:
                 block = _extract_population_block(entry)
-                value = np.nanmean([fold_result['test_roc_auc'] for fold_result in block['folds']])
+                scores = [fold_result['test_roc_auc'] for fold_result in block['folds']]
+                if args.paper_v02 and (len(scores) != (2 if split_type == 'WithinSession' else 1)
+                                       or not np.isfinite(scores).all()):
+                    raise ValueError(f'Invalid folds for {subject_trial_key} in {filename}')
+                value = np.nanmean(scores)
                 if not np.isnan(value):
                     subject_trial_means.append(value)
             except (KeyError, TypeError) as e:
                 print(f"Warning: Could not parse {subject_trial_key} in {filename}: {e}")
                 continue
 
+        if args.paper_v02 and len(subject_trial_means) != 12:
+            raise ValueError(f'Expected 12 recording scores in {filename}')
         if subject_trial_means:
             performance_data[task][model['name']] = {
                 'mean': float(np.mean(subject_trial_means)),
@@ -164,6 +183,10 @@ def parse_results_leaderboard(model):
 
 for model in models:
     parse_results_leaderboard(model)
+    if args.paper_v02:
+        for task in task_name_mapping:
+            if not np.isfinite(performance_data[task][model['name']]['mean']):
+                raise ValueError(f"Missing {task} score for {model['name']}")
 
 ### CALCULATE OVERALL PERFORMANCE ###
 
@@ -210,108 +233,112 @@ if os.path.exists(font_path):
     plt.rcParams['font.family'] = 'Arial'
 plt.rcParams.update({'font.size': 12})
 
-# Use a perceptually distinct palette since there can be many leaderboard models.
-palette = sns.color_palette('husl', n_colors=len(models))
-for i, model in enumerate(models):
-    model['color'] = palette[i]
-    model['x_pos'] = i
+if args.paper_v02:
+    plt.rcParams['axes.linewidth'] = .95
+    fig = plot_tasks(models, task_name_mapping, performance_data, get_display_name)
+else:
+    # Use a perceptually distinct palette since there can be many leaderboard models.
+    palette = sns.color_palette('husl', n_colors=len(models))
+    for i, model in enumerate(models):
+        model['color'] = palette[i]
+        model['x_pos'] = i
 
-### PLOT STUFF ###
+    ### PLOT STUFF ###
 
-import matplotlib.gridspec as gridspec
+    import matplotlib.gridspec as gridspec
 
-n_cols = 5
-overall_height = 1.2
-margin_height = -0.05
-task_rows = math.ceil(len(task_name_mapping) / n_cols)
+    n_cols = 5
+    overall_height = 1.2
+    margin_height = -0.05
+    task_rows = math.ceil(len(task_name_mapping) / n_cols)
 
-height_ratios = [overall_height, margin_height] + [1.0] * task_rows
-n_rows = len(height_ratios)
+    height_ratios = [overall_height, margin_height] + [1.0] * task_rows
+    n_rows = len(height_ratios)
 
-base_width = figure_size_multiplier * 8 / 5 * n_cols
-base_height = figure_size_multiplier * 6 / 4 * n_rows
+    base_width = figure_size_multiplier * 8 / 5 * n_cols
+    base_height = figure_size_multiplier * 6 / 4 * n_rows
 
-fig = plt.figure(figsize=(base_width, base_height))
-gs = gridspec.GridSpec(n_rows, n_cols, height_ratios=height_ratios, hspace=0.3, wspace=0.2)
+    fig = plt.figure(figsize=(base_width, base_height))
+    gs = gridspec.GridSpec(n_rows, n_cols, height_ratios=height_ratios, hspace=0.3, wspace=0.2)
 
-# Bar width scales gently with the number of models so they stay readable.
-bar_width = max(0.08, min(0.2, 2.5 / max(len(models), 1)))
+    # Bar width scales gently with the number of models so they stay readable.
+    bar_width = max(0.08, min(0.2, 2.5 / max(len(models), 1)))
 
-# Overall (Task Mean) panel
-first_ax = fig.add_subplot(gs[0, 0:first_ax_n_cols])
-for model in models:
-    perf = performance_data['Overall'][model['name']]
-    if np.isnan(perf['mean']):
-        continue
-    first_ax.bar(model['x_pos'] * bar_width, perf['mean'], bar_width,
-                 yerr=perf['sem'] if not np.isnan(perf['sem']) else None,
-                 color=model['color'],
-                 capsize=4)
-
-first_ax.set_title('Task Mean', fontsize=12, pad=10,
-                   bbox=dict(facecolor='white', edgecolor='black', boxstyle='round,pad=0.5'))
-first_ax.set_ylim(overall_axis_ylim)
-first_ax.set_yticks(np.arange(0.5, overall_axis_ylim[1], 0.1))
-first_ax.set_xticks([])
-first_ax.set_ylabel(metric)
-first_ax.axhline(y=0.5, color='black', linestyle='--', alpha=0.5)
-first_ax.spines['top'].set_visible(False)
-first_ax.spines['right'].set_visible(False)
-first_ax.tick_params(axis='y')
-
-# Legend panel
-legend_ax = fig.add_subplot(gs[0, first_ax_n_cols:])
-legend_ax.axis('off')
-handles = [plt.Rectangle((0, 0), 1, 1, color=model['color']) for model in models]
-chance_line = plt.Line2D([0], [0], color='black', linestyle='--', alpha=0.5)
-handles.append(chance_line)
-legend = legend_ax.legend(handles, [get_display_name(model['name']) for model in models] + ["Chance"],
-                 loc='center left',
-                 ncol=n_fig_legend_cols,
-                 frameon=False,
-                 fontsize=9,
-                 title=f'{split_folder} Split',
-                 title_fontsize=11)
-legend.get_title().set_fontweight('bold')
-
-# Per-task panels
-plot_idx = 0
-for task in task_name_mapping:
-    row = plot_idx // n_cols + 2
-    col = plot_idx % n_cols
-    ax = fig.add_subplot(gs[row, col])
-
+    # Overall (Task Mean) panel
+    first_ax = fig.add_subplot(gs[0, 0:first_ax_n_cols])
     for model in models:
-        perf = performance_data[task][model['name']]
+        perf = performance_data['Overall'][model['name']]
         if np.isnan(perf['mean']):
             continue
-        ax.bar(model['x_pos'] * bar_width, perf['mean'], bar_width,
-               yerr=perf['sem'] if not np.isnan(perf['sem']) else None,
-               color=model['color'],
-               capsize=6 / (models[-1]['x_pos'] + 1) * 10)
+        first_ax.bar(model['x_pos'] * bar_width, perf['mean'], bar_width,
+                     yerr=perf['sem'] if not np.isnan(perf['sem']) else None,
+                     color=model['color'],
+                     capsize=4)
 
-    ax.set_title(task_name_mapping[task], fontsize=12, pad=10)
-    ax.set_ylim(other_axis_ylim)
-    ax.set_yticks(np.arange(0.5, other_axis_ylim[1], 0.1))
-    ax.set_xticks([])
-    if col == 0:
-        ax.set_ylabel('AUROC')
+    first_ax.set_title('Task Mean', fontsize=12, pad=10,
+                       bbox=dict(facecolor='white', edgecolor='black', boxstyle='round,pad=0.5'))
+    first_ax.set_ylim(overall_axis_ylim)
+    first_ax.set_yticks(np.arange(0.5, overall_axis_ylim[1], 0.1))
+    first_ax.set_xticks([])
+    first_ax.set_ylabel(metric)
+    first_ax.axhline(y=0.5, color='black', linestyle='--', alpha=0.5)
+    first_ax.spines['top'].set_visible(False)
+    first_ax.spines['right'].set_visible(False)
+    first_ax.tick_params(axis='y')
 
-    ax.axhline(y=0.5, color='black', linestyle='--', alpha=0.5)
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
-    ax.tick_params(axis='y')
+    # Legend panel
+    legend_ax = fig.add_subplot(gs[0, first_ax_n_cols:])
+    legend_ax.axis('off')
+    handles = [plt.Rectangle((0, 0), 1, 1, color=model['color']) for model in models]
+    chance_line = plt.Line2D([0], [0], color='black', linestyle='--', alpha=0.5)
+    handles.append(chance_line)
+    legend = legend_ax.legend(handles, [get_display_name(model['name']) for model in models] + ["Chance"],
+                     loc='center left',
+                     ncol=n_fig_legend_cols,
+                     frameon=False,
+                     fontsize=9,
+                     title=f'{split_folder} Split',
+                     title_fontsize=11)
+    legend.get_title().set_fontweight('bold')
 
-    plot_idx += 1
+    # Per-task panels
+    plot_idx = 0
+    for task in task_name_mapping:
+        row = plot_idx // n_cols + 2
+        col = plot_idx % n_cols
+        ax = fig.add_subplot(gs[row, col])
 
-plt.tight_layout()
+        for model in models:
+            perf = performance_data[task][model['name']]
+            if np.isnan(perf['mean']):
+                continue
+            ax.bar(model['x_pos'] * bar_width, perf['mean'], bar_width,
+                   yerr=perf['sem'] if not np.isnan(perf['sem']) else None,
+                   color=model['color'],
+                   capsize=6 / (models[-1]['x_pos'] + 1) * 10)
+
+        ax.set_title(task_name_mapping[task], fontsize=12, pad=10)
+        ax.set_ylim(other_axis_ylim)
+        ax.set_yticks(np.arange(0.5, other_axis_ylim[1], 0.1))
+        ax.set_xticks([])
+        if col == 0:
+            ax.set_ylabel('AUROC')
+
+        ax.axhline(y=0.5, color='black', linestyle='--', alpha=0.5)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.tick_params(axis='y')
+
+        plot_idx += 1
+
+    plt.tight_layout()
 
 os.makedirs(output_dir, exist_ok=True)
 save_path = os.path.join(output_dir, f'neuroprobe_eval_leaderboard_{split_type}.pdf')
-plt.savefig(save_path, dpi=300, bbox_inches='tight')
+plt.savefig(save_path, dpi=300, bbox_inches=None if args.paper_v02 else 'tight')
 print(f'Saved figure to {save_path}')
 jpg_path = os.path.join(output_dir, f'neuroprobe_eval_leaderboard_{split_type}.jpg')
-plt.savefig(jpg_path, dpi=300, bbox_inches='tight')
+plt.savefig(jpg_path, dpi=300, bbox_inches=None if args.paper_v02 else 'tight')
 print(f'Saved figure to {jpg_path}')
 plt.close()
 

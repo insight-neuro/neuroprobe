@@ -8,14 +8,19 @@ import argparse
 ### PARSE ARGUMENTS ###
 
 parser = argparse.ArgumentParser(description='Plot overall (Task Mean) leaderboard performance across splits')
-parser.add_argument('--input_dir', type=str, default='analyses/figures',
+parser.add_argument('--input_dir', type=str, default=None,
                     help='Directory holding the per-split JSON files written by '
                          'neuroprobe_generate_figure_from_leaderboard_results.py')
-parser.add_argument('--output_dir', type=str, default='analyses/figures',
+parser.add_argument('--output_dir', type=str, default=None,
                     help='Directory to write the combined figure to')
+parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper model set and layout')
 args = parser.parse_args()
-input_dir = args.input_dir
-output_dir = args.output_dir
+if args.paper_v02:
+    from leaderboard_v02 import COLORS, paper_models, split_diagram
+    plt.rcParams['pdf.fonttype'] = 42
+default_dir = 'analyses/figures/v0.2' if args.paper_v02 else 'analyses/figures'
+input_dir = args.input_dir or default_dir
+output_dir = args.output_dir or default_dir
 
 ### LOAD DATA FROM ALL SPLIT TYPES ###
 
@@ -36,6 +41,10 @@ for split_type in split_types:
         )
     with open(filename, 'r') as f:
         all_data[split_type] = json.load(f)
+    if args.paper_v02:
+        scores = all_data[split_type]
+        if 'delta_frame_brightness' not in scores or set(scores['Overall']) != paper_models(split_type):
+            raise ValueError(f'Expected v0.2 paper results in {filename}')
 
 ### DEFINE MODEL DISPLAY NAME ALIASES ###
 
@@ -82,7 +91,8 @@ if os.path.exists(font_path):
 plt.rcParams.update({'font.size': 12})
 
 # Distinct color per model so each appears the same color across the three split panels.
-palette = sns.color_palette('husl', n_colors=len(models))
+palette = ([COLORS[m['name']] for m in models] if args.paper_v02
+           else sns.color_palette('husl', n_colors=len(models)))
 for i, model in enumerate(models):
     model['color'] = palette[i]
     model['x_pos'] = i
@@ -122,7 +132,7 @@ for split_idx, split_type in enumerate(split_types):
     ax.set_ylim(axis_ylim)
     ax.set_yticks(np.arange(0.5, axis_ylim[1], 0.05))
     ax.set_xticks([])
-    ax.set_ylabel('AUROC')
+    ax.set_ylabel('AUROC (task mean)' if args.paper_v02 else 'AUROC')
     ax.axhline(y=0.5, color='black', linestyle='--', alpha=0.5)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -143,13 +153,16 @@ fig.legend(handles, [get_display_name(model['name']) for model in models] + ["Ch
            fontsize=9)
 
 plt.tight_layout()
+if args.paper_v02:
+    split_diagram(fig, axes)
 
 os.makedirs(output_dir, exist_ok=True)
 save_path = os.path.join(output_dir, 'neuroprobe_eval_leaderboard_overall_splits.pdf')
-plt.savefig(save_path, dpi=300, bbox_inches='tight')
+pad = 0.035 if args.paper_v02 else plt.rcParams['savefig.pad_inches']
+plt.savefig(save_path, dpi=300, bbox_inches='tight', pad_inches=pad)
 print(f'Saved figure to {save_path}')
 jpg_path = os.path.join(output_dir, 'neuroprobe_eval_leaderboard_overall_splits.jpg')
-plt.savefig(jpg_path, dpi=300, bbox_inches='tight')
+plt.savefig(jpg_path, dpi=300, bbox_inches='tight', pad_inches=pad)
 print(f'Saved figure to {jpg_path}')
 plt.close()
 
