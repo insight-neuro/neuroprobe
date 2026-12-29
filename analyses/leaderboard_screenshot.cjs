@@ -19,11 +19,12 @@ async function capture(page, file, onset) {
     await page.mouse.move(0, 0);
     await page.evaluate(async () => {
         await document.querySelector('header img').decode();
-        document.querySelectorAll('.author, footer, .search, #jump').forEach(el => el.remove());
+        document.querySelectorAll('.author, .date, footer, .search, #jump').forEach(el => el.remove());
         document.querySelector('table').style.setProperty('--author', '0px');
+        document.querySelector('table').style.setProperty('--date', '0px');
         const viewport = document.querySelector('.viewport');
-        if (viewport.scrollWidth > viewport.clientWidth || document.querySelector('.org, .authors, .affiliations')) {
-            throw new Error('Check table width and author markup before exporting S8');
+        if (viewport.scrollWidth > viewport.clientWidth || document.querySelector('.org, .authors, .affiliations, table time')) {
+            throw new Error('Check table width and submission metadata before exporting S8');
         }
     });
     const name = onset ? 'cross_session_onset' : 'within_session';
