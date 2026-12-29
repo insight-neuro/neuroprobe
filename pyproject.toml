@@ -67,7 +67,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "mypy",
+    "mypy>=2.4,<2.5",
     "pytest",
     "ruff",
     "beautifulsoup4",
@@ -98,6 +98,7 @@ select = ["E9", "F63", "F7", "F82"]
 files = ["neuroprobe"]
 disallow_untyped_defs = true
 warn_unused_ignores = true
+warn_unreachable = true
 
 [[tool.mypy.overrides]]
 module = ["pandas.*", "h5py.*"]
