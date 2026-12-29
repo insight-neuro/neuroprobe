@@ -1,13 +1,29 @@
+from typing import Any, Dict, List, Mapping, Optional, Tuple, TypedDict, Union, cast
+
 import torch
 from torch.utils.data import Subset, ConcatDataset
 import numpy as np
 
+from .braintreebank_subject import BrainTreebankSubject
 from .datasets import BrainTreebankSubjectTrialBenchmarkDataset
 from .config import *
 from .temporal_splits import temporal_fold_indices
 
 
-def get_cross_subject_donor(test_subject_id, test_trial_id, *, lite=True, nano=False):
+class Fold(TypedDict):
+    train_dataset: Union[Subset, ConcatDataset]
+    val_dataset: Union[Subset, ConcatDataset]
+    test_dataset: Subset
+    temporal_split: Dict[str, Any]
+
+
+def get_cross_subject_donor(
+    test_subject_id: int,
+    test_trial_id: int,
+    *,
+    lite: bool = True,
+    nano: bool = False,
+) -> Tuple[int, int]:
     """Return the default training recording for a cross-subject target."""
     if lite and not nano:
         target = (test_subject_id, test_trial_id)
@@ -20,18 +36,22 @@ def get_cross_subject_donor(test_subject_id, test_trial_id, *, lite=True, nano=F
     return DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID
 
 
-def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, eval_name, dtype=torch.float32,
-                          lite=True, nano=False,
-
-                          include_all_train_subjects=False,
-
-                          # Dataset parameters
-                          binary_tasks=True,
-                          output_indices=False, # if True, the dataset will return the window indices instead of the neural data
-                          output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=None,
-                          end_neural_data_after_word_onset=None,
-                          max_samples=None):
+def generate_splits_cross_subject(
+    all_subjects: Mapping[int, BrainTreebankSubject],
+    test_subject_id: int,
+    test_trial_id: int,
+    eval_name: str,
+    dtype: torch.dtype = torch.float32,
+    lite: bool = True,
+    nano: bool = False,
+    include_all_train_subjects: bool = False,
+    binary_tasks: bool = True,
+    output_indices: bool = False,
+    output_dict: bool = True,
+    start_neural_data_before_word_onset: Optional[int] = None,
+    end_neural_data_after_word_onset: Optional[int] = None,
+    max_samples: Optional[int] = None,
+) -> List[Fold]:
     """Generate train/test splits for Cross-Subject evaluation.
 
     Lite uses a fixed pair of recordings from different people and movies.
@@ -68,7 +88,7 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
     else:
         train_subject_trials = [get_cross_subject_donor(test_subject_id, test_trial_id, lite=lite, nano=nano)]
 
-    options = dict(
+    options: Dict[str, Any] = dict(
         dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,
         binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
         start_neural_data_before_word_onset=start_neural_data_before_word_onset,
@@ -84,16 +104,20 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
     ]
 
 
-def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=torch.float32,
-                          lite=True,
-
-                          # Dataset parameters
-                          binary_tasks=True,
-                          output_indices=False, # if True, the dataset will return the window indices instead of the neural data
-                          output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=None,
-                          end_neural_data_after_word_onset=None,
-                          max_samples=None, include_all_other_trials=False):
+def generate_splits_cross_session(
+    test_subject: BrainTreebankSubject,
+    test_trial_id: int,
+    eval_name: str,
+    dtype: torch.dtype = torch.float32,
+    lite: bool = True,
+    binary_tasks: bool = True,
+    output_indices: bool = False,
+    output_dict: bool = True,
+    start_neural_data_before_word_onset: Optional[int] = None,
+    end_neural_data_after_word_onset: Optional[int] = None,
+    max_samples: Optional[int] = None,
+    include_all_other_trials: bool = False,
+) -> List[Fold]:
     """Generate train/test splits for Cross-Session evaluation.
 
     Split another trial's playback span 75/25 for training and validation.
@@ -128,7 +152,7 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
     if not donors:
         raise ValueError("Cross-session evaluation requires a different donor trial")
 
-    options = dict(
+    options: Dict[str, Any] = dict(
         dtype=dtype, eval_name=eval_name, lite=lite, nano=False,
         binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
         start_neural_data_before_word_onset=start_neural_data_before_word_onset,
@@ -142,7 +166,12 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
     return [_transfer_fold(target, sources, max_samples, options)]
 
 
-def _transfer_fold(target, sources, max_samples, options):
+def _transfer_fold(
+    target: Dict[str, Any],
+    sources: List[Tuple[BrainTreebankSubject, int]],
+    max_samples: Optional[int],
+    options: Dict[str, Any],
+) -> Fold:
     """Keep each source's time bounds separate from the target clock."""
     cap = None if max_samples is None else max_samples // len(sources)
     folds = []
@@ -159,19 +188,23 @@ def _transfer_fold(target, sources, max_samples, options):
     result["temporal_split"] = dict(target["temporal_split"], sources=[f["temporal_split"] for f in folds])
     for key in ("train_dataset", "val_dataset"):
         result[key] = folds[0][key] if len(folds) == 1 else ConcatDataset([f[key] for f in folds])
-    return result
+    return cast(Fold, result)
 
 
-def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype=torch.float32,
-                          lite=True, nano=False,
-
-                          # Dataset parameters
-                          binary_tasks=True,
-                          output_indices=False, # if True, the dataset will return the window indices instead of the neural data
-                          output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=None,
-                          end_neural_data_after_word_onset=None,
-                          max_samples=None):
+def generate_splits_within_session(
+    test_subject: BrainTreebankSubject,
+    test_trial_id: int,
+    eval_name: str,
+    dtype: torch.dtype = torch.float32,
+    lite: bool = True,
+    nano: bool = False,
+    binary_tasks: bool = True,
+    output_indices: bool = False,
+    output_dict: bool = True,
+    start_neural_data_before_word_onset: Optional[int] = None,
+    end_neural_data_after_word_onset: Optional[int] = None,
+    max_samples: Optional[int] = None,
+) -> List[Fold]:
     """Generate train/test splits for Within Session evaluation.
 
     This function creates two recording-time folds for a single subject and movie.
@@ -200,19 +233,30 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
             - test_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Test dataset
             - temporal_split (dict): Protocol, block bounds in sample indices, settings and class counts
     """
-    return _recording_folds(
+    folds = _recording_folds(
         test_subject, test_trial_id, max_samples=max_samples,
         dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,
         binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
         start_neural_data_before_word_onset=start_neural_data_before_word_onset,
         end_neural_data_after_word_onset=end_neural_data_after_word_onset,
     )
+    # Within-session folds always contain all three partitions.
+    return cast(List[Fold], folds)
 
 
-def _recording_folds(test_subject, test_trial_id, *, target_only=False, source=False, max_samples,
-                     lite, nano,
-                     start_neural_data_before_word_onset, end_neural_data_after_word_onset,
-                     **dataset_options):
+def _recording_folds(
+    test_subject: BrainTreebankSubject,
+    test_trial_id: int,
+    *,
+    target_only: bool = False,
+    source: bool = False,
+    max_samples: Optional[int],
+    lite: bool,
+    nano: bool,
+    start_neural_data_before_word_onset: Optional[int],
+    end_neural_data_after_word_onset: Optional[int],
+    **dataset_options: Any,
+) -> List[Dict[str, Any]]:
     """Select complete windows before any tier cap or balancing."""
     if max_samples is not None and (isinstance(max_samples, bool) or not isinstance(max_samples, (int, np.integer)) or max_samples < 1):
         raise ValueError("max_samples must be a positive integer or None")
@@ -261,9 +305,10 @@ def _recording_folds(test_subject, test_trial_id, *, target_only=False, source=F
     for fold in folds:
         if source or target_only:
             fold["temporal_split"].update(subject_id=test_subject.subject_id, trial_id=test_trial_id)
-        output = {"temporal_split": fold["temporal_split"]}
+        output: Dict[str, Any] = {"temporal_split": fold["temporal_split"]}
         for split, indices in fold["indices"].items():
-            subset = Subset(dataset, indices)
+            # PyTorch subsets accept NumPy indices and carry extra benchmark metadata.
+            subset: Any = Subset(dataset, indices)  # type: ignore[arg-type]
             subset.electrode_coordinates = dataset.electrode_coordinates
             subset.electrode_labels = dataset.electrode_labels
             subset.temporal_block_samples = tuple(fold["temporal_split"]["blocks_samples"][split])

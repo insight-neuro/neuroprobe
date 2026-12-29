@@ -1,3 +1,5 @@
+from typing import Dict, List, Literal, Optional, Tuple
+
 import h5py
 import os
 import json
@@ -12,7 +14,15 @@ class BrainTreebankSubject:
         This class is used to load the neural data for a given subject and trial.
         It also contains methods to get the data for a given electrode and trial, and to get the spectrogram for a given electrode and trial.
     """
-    def __init__(self, subject_id, allow_corrupted=False, allow_missing_coordinates=False, cache=False, dtype=torch.float32, coordinates_type="mni"):
+    def __init__(
+        self,
+        subject_id: int,
+        allow_corrupted: bool = False,
+        allow_missing_coordinates: bool = False,
+        cache: bool = False,
+        dtype: torch.dtype = torch.float32,
+        coordinates_type: Literal['cortical', 'mni', 'mni152', 'mni305', 'lpi'] = "mni",
+    ) -> None:
         self.subject_id = subject_id
         self.subject_identifier = f'btbank{subject_id}'
         self.allow_corrupted = allow_corrupted
@@ -29,13 +39,13 @@ class BrainTreebankSubject:
         self.electrode_labels = self._filter_electrode_labels()
         self.electrode_ids = {e:i for i, e in enumerate(self.electrode_labels)}
 
-        self.electrode_data_length = {}
-        self.neural_data_cache = {} # structure: {trial_id: torch.Tensor of shape (n_electrodes, n_samples)}
-        self.h5_files = {} # structure: {trial_id: h5py.File}
+        self.electrode_data_length: Dict[int, int] = {}
+        self.neural_data_cache: Dict[int, torch.Tensor] = {} # structure: {trial_id: torch.Tensor of shape (n_electrodes, n_samples)}
+        self.h5_files: Dict[int, h5py.File] = {} # structure: {trial_id: h5py.File}
 
-        self._cache_starts = {}
+        self._cache_starts: Dict[int, int] = {}
 
-    def set_electrode_subset(self, electrode_labels):
+    def set_electrode_subset(self, electrode_labels: List[str]) -> None:
         """
             Set the subset of electrodes to use for this subject.
         """
@@ -44,22 +54,22 @@ class BrainTreebankSubject:
         if self.cache:
             self.clear_neural_data_cache() # clear the cache to avoid using the wrong electrodes
 
-    def get_n_electrodes(self):
+    def get_n_electrodes(self) -> int:
         return len(self.electrode_labels)
-    def _load_localization_data(self):
+    def _load_localization_data(self) -> pd.DataFrame:
         """Load localization data for this electrode's subject from depth-wm.csv"""
         loc_file = os.path.join(ROOT_DIR, f'localization/sub_{self.subject_id}/depth-wm.csv')
         df = pd.read_csv(loc_file)
         df['Electrode'] = df['Electrode'].apply(self._clean_electrode_label)
         return df
-    def _get_all_electrode_names(self):
+    def _get_all_electrode_names(self) -> List[str]:
         electrode_labels_file = os.path.join(ROOT_DIR, f'electrode_labels/sub_{self.subject_id}/electrode_labels.json')
         electrode_labels = json.load(open(electrode_labels_file))
         electrode_labels = [self._clean_electrode_label(e) for e in electrode_labels]
         return electrode_labels
-    def _clean_electrode_label(self, electrode_label):
+    def _clean_electrode_label(self, electrode_label: str) -> str:
         return electrode_label.replace('*', '').replace('#', '')
-    def _get_corrupted_electrodes(self):
+    def _get_corrupted_electrodes(self) -> List[str]:
         corrupted_electrodes_file = os.path.join(ROOT_DIR, "corrupted_elec.json")
         corrupted_electrodes = json.load(open(corrupted_electrodes_file))
         corrupted_electrodes = [self._clean_electrode_label(e) for e in corrupted_electrodes[f'sub_{self.subject_id}']]
@@ -72,7 +82,7 @@ class BrainTreebankSubject:
                 "sub_9": ["P2a6", "P2a7", "P2a8"], "sub_10": ["T1aIa4", "P2cCc5"]}[f'sub_{self.subject_id}']
             corrupted_electrodes += missing_coordinate_electrodes
         return list(set(corrupted_electrodes))
-    def _filter_electrode_labels(self):
+    def _filter_electrode_labels(self) -> List[str]:
         """
             Filter the electrode labels to remove corrupted electrodes and electrodes that don't have brain signal
         """
@@ -86,7 +96,13 @@ class BrainTreebankSubject:
         filtered_electrode_labels = [e for e in filtered_electrode_labels if e not in trigger_electrodes]
         return filtered_electrode_labels
     
-    def cache_neural_data(self, trial_id, cache_window_from=None, cache_window_to=None, force_cache=False):
+    def cache_neural_data(
+        self,
+        trial_id: int,
+        cache_window_from: Optional[int] = None,
+        cache_window_to: Optional[int] = None,
+        force_cache: bool = False,
+    ) -> None:
         assert self.cache, "Cache is not enabled; not able to cache neural data."
 
         # Cross-session evaluation can alternate between two partially cached trials.
@@ -107,19 +123,21 @@ class BrainTreebankSubject:
         self.neural_data_cache[trial_id] = data
         self._cache_starts[trial_id] = start
 
-    def _cached_window(self, trial_id, start, end):
+    def _cached_window(self, trial_id: int, start: int, end: int) -> torch.Tensor:
         self.cache_neural_data(trial_id, start, end)
         offset = self._cache_starts[trial_id]
         return self.neural_data_cache[trial_id][:, start - offset:end - offset]
 
-    def _get_all_laplacian_electrodes(self, verbose=False):
+    def _get_all_laplacian_electrodes(
+        self,
+        verbose: bool = False,
+    ) -> Tuple[List[str], Dict[str, List[str]]]:
         """
             Get all laplacian electrodes for a given subject. This function is originally from
             https://github.com/czlwang/BrainBERT repository (Wang et al., 2023)
         """
-        def stem_electrode_name(name):
-            #names look like 'O1aIb4', 'O1aIb5', 'O1aIb6', 'O1aIb7'
-            #names look like 'T1b2
+        def stem_electrode_name(name: str) -> Tuple[str, int]:
+            # Names look like 'O1aIb4', 'O1aIb5', 'O1aIb6', 'O1aIb7'.
             reverse_name = reversed(name)
             found_stem_end = False
             stem, num = [], []
@@ -131,10 +149,10 @@ class BrainTreebankSubject:
                 else:
                     num.append(c)
             return ''.join(reversed(stem)), int(''.join(reversed(num)))
-        def has_neighbors(stem, stems):
+        def has_neighbors(stem: Tuple[str, int], stems: List[Tuple[str, int]]) -> bool:
             (x,y) = stem
             return ((x,y+1) in stems) and ((x,y-1) in stems)
-        def get_neighbors(stem):
+        def get_neighbors(stem: Tuple[str, int]) -> List[str]:
             (x,y) = stem
             return [f'{x}{y}' for (x,y) in [(x,y+1), (x,y-1)]]
         stems = [stem_electrode_name(e) for e in self.electrode_labels]
@@ -143,20 +161,20 @@ class BrainTreebankSubject:
         neighbors = {e: get_neighbors(stem_electrode_name(e)) for e in electrodes}
         return electrodes, neighbors
 
-    def clear_neural_data_cache(self, trial_id=None):
+    def clear_neural_data_cache(self, trial_id: Optional[int] = None) -> None:
         for cache in (self.neural_data_cache, self._cache_starts, self.h5_files, self.electrode_data_length):
             if trial_id is None:
                 cache.clear()
             else:
                 cache.pop(trial_id, None)
 
-    def open_neural_data_file(self, trial_id):
+    def open_neural_data_file(self, trial_id: int) -> None:
         assert not self.cache, "Cache is enabled; Use cache_neural_data() instead."
         if trial_id in self.h5_files: return
         neural_data_file = os.path.join(ROOT_DIR, f'sub_{self.subject_id}_trial{trial_id:03}.h5')
         self.h5_files[trial_id] = h5py.File(neural_data_file, 'r')
         self.electrode_data_length[trial_id] = self.h5_files[trial_id]['data'][self.h5_neural_data_keys[self.electrode_labels[0]]].shape[0]
-    def get_trial_n_samples(self, trial_id):
+    def get_trial_n_samples(self, trial_id: int) -> int:
         """Read the recording length from H5 metadata, without caching waveform data."""
         if trial_id not in self.electrode_data_length:
             neural_data_file = os.path.join(ROOT_DIR, f'sub_{self.subject_id}_trial{trial_id:03}.h5')
@@ -165,11 +183,16 @@ class BrainTreebankSubject:
                 self.electrode_data_length[trial_id] = handle['data'][key].shape[0]
         return self.electrode_data_length[trial_id]
 
-    def load_neural_data(self, trial_id, cache_window_from=None, cache_window_to=None):
+    def load_neural_data(
+        self,
+        trial_id: int,
+        cache_window_from: Optional[int] = None,
+        cache_window_to: Optional[int] = None,
+    ) -> None:
         if self.cache: self.cache_neural_data(trial_id, cache_window_from=cache_window_from, cache_window_to=cache_window_to)
         else: self.open_neural_data_file(trial_id)
     
-    def get_electrode_coordinates(self):
+    def get_electrode_coordinates(self) -> torch.Tensor:
         if self.coordinates_type == "cortical":
             return self.get_electrode_coordinates_cortical()
         elif self.coordinates_type in ("mni", "mni152"):
@@ -180,7 +203,7 @@ class BrainTreebankSubject:
             return self.get_electrode_coordinates_lpi()
         else:
             raise ValueError(f"Invalid coordinates type: {self.coordinates_type}")
-    def get_electrode_coordinates_cortical(self):
+    def get_electrode_coordinates_cortical(self) -> torch.Tensor:
         """
             Get the coordinates of the electrodes for this subject
             Returns:
@@ -205,7 +228,10 @@ class BrainTreebankSubject:
                     electrode_row.iloc[0]['Z']
                 ], dtype=self.dtype)
         return electrode_coordinates
-    def get_electrode_coordinates_mni(self, version="mni152"):
+    def get_electrode_coordinates_mni(
+        self,
+        version: Literal['mni152', 'mni305'] = "mni152",
+    ) -> torch.Tensor:
         """
         Get MNI coordinates of the electrodes for this subject.
 
@@ -257,7 +283,7 @@ class BrainTreebankSubject:
                     f"localization. Pass allow_missing_coordinates=True to tolerate."
                 )
         return coords
-    def get_electrode_coordinates_lpi(self):
+    def get_electrode_coordinates_lpi(self) -> torch.Tensor:
         """
             Get the coordinates of the electrodes for this subject
             Returns:
@@ -271,17 +297,23 @@ class BrainTreebankSubject:
             coordinates[i] = torch.tensor([row['L'], row['P'], row['I']], dtype=self.dtype)
         return coordinates
 
-    def get_electrode_metadata(self, electrode_label):
+    def get_electrode_metadata(self, electrode_label: str) -> pd.Series:
         """
             Get the metadata for a given electrode.
         """
         return self.localization_data[self.localization_data['Electrode'] == electrode_label].iloc[0]
-    def get_all_electrode_metadata(self):
+    def get_all_electrode_metadata(self) -> pd.DataFrame:
         filtered_df = self.localization_data[self.localization_data['Electrode'].isin(self.electrode_labels)]
         ordered_df = pd.DataFrame([filtered_df[filtered_df['Electrode'] == label].iloc[0] for label in self.electrode_labels])
         return ordered_df.reset_index(drop=True)
 
-    def get_electrode_data(self, electrode_label, trial_id, window_from=None, window_to=None):
+    def get_electrode_data(
+        self,
+        electrode_label: str,
+        trial_id: int,
+        window_from: Optional[int] = None,
+        window_to: Optional[int] = None,
+    ) -> torch.Tensor:
         if trial_id not in self.electrode_data_length: self.load_neural_data(trial_id)
         if window_from is None: window_from = 0
         if window_to is None: window_to = self.electrode_data_length[trial_id]
@@ -293,7 +325,12 @@ class BrainTreebankSubject:
             data = torch.from_numpy(self.h5_files[trial_id]['data'][neural_data_key][window_from:window_to]).to(self.dtype)
             return data
 
-    def get_all_electrode_data(self, trial_id, window_from=None, window_to=None):
+    def get_all_electrode_data(
+        self,
+        trial_id: int,
+        window_from: Optional[int] = None,
+        window_to: Optional[int] = None,
+    ) -> torch.Tensor:
         if trial_id not in self.electrode_data_length: self.load_neural_data(trial_id)
         if window_from is None: window_from = 0
         if window_to is None: window_to = self.electrode_data_length[trial_id]
@@ -305,7 +342,7 @@ class BrainTreebankSubject:
                 all_electrode_data[electrode_id] = self.get_electrode_data(electrode_label, trial_id, window_from=window_from, window_to=window_to)
             return all_electrode_data
 
-    def get_lite_electrodes(self):
+    def get_lite_electrodes(self) -> List[str]:
         """
         Return the list of 'lite' electrodes for this subject, as defined in neuroprobe_config.py.
         """

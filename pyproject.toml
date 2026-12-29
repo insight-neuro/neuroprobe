@@ -67,6 +67,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "mypy",
     "pytest",
     "ruff",
     "beautifulsoup4",
@@ -92,3 +93,12 @@ include = ["neuroprobe/*.py", "tests/test_benchmark.py"]
 [tool.ruff.lint]
 # Start with syntax, undefined names and control flow in the existing package.
 select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+files = ["neuroprobe"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["pandas.*", "h5py.*"]
+ignore_missing_imports = true

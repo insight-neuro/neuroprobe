@@ -1,8 +1,18 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypedDict, Union
+
 import torch
 from torch.utils.data import Dataset, DataLoader
 import numpy as np
 import pandas as pd
 import os, json
+
+try:
+    from numpy.typing import NDArray
+except ImportError:  # NumPy < 1.21
+    if not TYPE_CHECKING:
+        NDArray = np.ndarray
 
 from .config import *
 from .braintreebank_subject import BrainTreebankSubject
@@ -27,9 +37,27 @@ classification_variables = list(classification_variables_name_remapping.values()
 all_tasks = single_float_variables + ["onset", "speech"] + ["face_num", "word_gap", "word_index"] + classification_variables
 
 
-def _brightness_percentiles(words):
+SampleData = Union[torch.Tensor, Tuple[int, int]]
+
+
+class SampleMetadata(TypedDict):
+    dataset_identifier: str
+    subject_id: int
+    trial_id: int
+    sampling_rate: int
+
+
+class Sample(TypedDict):
+    data: SampleData
+    label: int
+    electrode_labels: List[str]
+    electrode_coordinates: torch.Tensor
+    metadata: SampleMetadata
+
+
+def _brightness_percentiles(words: pd.DataFrame) -> NDArray[np.float64]:
     """Rank absolute one-second slopes among words with similar optical flow."""
-    def percentile(values):
+    def percentile(values: np.ndarray) -> NDArray[np.float64]:
         # Strict ranks give tied values the same percentile, as for other scalars.
         return np.searchsorted(np.sort(values), values) / len(values)
 
@@ -46,9 +74,24 @@ def _brightness_percentiles(words):
 
 
 class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
-    def __init__(self, subject, trial_id, dtype, eval_name, output_indices=False, binary_tasks=True,
-                 start_neural_data_before_word_onset=None, end_neural_data_after_word_onset=None,
-                 lite=True, nano=False, random_seed=NEUROPROBE_GLOBAL_RANDOM_SEED, output_dict=True, max_samples=None, always_cache_full_subject=False, defer_selection=False):
+    def __init__(
+        self,
+        subject: BrainTreebankSubject,
+        trial_id: int,
+        dtype: torch.dtype,
+        eval_name: str,
+        output_indices: bool = False,
+        binary_tasks: bool = True,
+        start_neural_data_before_word_onset: Optional[int] = None,
+        end_neural_data_after_word_onset: Optional[int] = None,
+        lite: bool = True,
+        nano: bool = False,
+        random_seed: int = NEUROPROBE_GLOBAL_RANDOM_SEED,
+        output_dict: bool = True,
+        max_samples: Optional[int] = None,
+        always_cache_full_subject: bool = False,
+        defer_selection: bool = False,
+    ) -> None:
         """
         Args:
             subject (Subject): the subject to evaluate on
@@ -110,6 +153,8 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         self.max_samples = max_samples
         self.always_cache_full_subject = always_cache_full_subject
 
+        self.electrode_indices_subset: Union[List[int], NDArray[np.intp]]
+        self.label_indices: Dict[int, Union[List[int], NDArray[np.intp]]]
         if self.nano:
             nano_electrodes = NEUROPROBE_NANO_ELECTRODES[subject.subject_identifier]
             self.electrode_indices_subset = [subject.electrode_labels.index(e) for e in nano_electrodes if e in subject.electrode_labels]
@@ -180,12 +225,12 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
                 pitch_volume_features = normalized_pvf
 
                 start_times = self.all_words_df['start'].to_list()
-                all_labels = []
+                pitch_labels = []
                 for start_time_val in start_times:
                     lookup_key = f"{start_time_val:.{TARGET_DP_FOR_KEYS}f}"
                     label = pitch_volume_features[lookup_key][self.eval_name_remapped]
-                    all_labels.append(label)
-                all_labels = np.array(all_labels)
+                    pitch_labels.append(label)
+                all_labels = np.array(pitch_labels)
             else:
                 all_labels = self.all_words_df[self.eval_name_remapped].to_numpy()
 
@@ -259,12 +304,12 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
                     0: np.where(pos == "NOUN")[0]
                 }
         elif eval_name == "word_gap":
-            word_gap_distribution = []
+            gaps = []
             for i in range(1, len(self.all_words_df)):
                 if self.all_words_df.iloc[i]['sentence'] != self.all_words_df.iloc[i-1]['sentence']: continue
                 gap = self.all_words_df.iloc[i]['start'] - self.all_words_df.iloc[i-1]['end']
-                word_gap_distribution.append(gap)
-            word_gap_distribution = np.array(word_gap_distribution)
+                gaps.append(gap)
+            word_gap_distribution = np.array(gaps)
 
             positive_indices = []
             negative_indices = []
@@ -316,13 +361,15 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         self.candidate_samples = None
         if defer_selection:
             # Preserve every candidate until its full support is assigned to a block.
-            rows, labels, onsets = [], [], []
+            rows: List[int] = []
+            labels: List[int] = []
+            candidate_onsets: List[int] = []
             for label, indices in self.label_indices.items():
                 frame = self.nonverbal_df if eval_name in ("onset", "speech") and label == 0 else self.all_words_df
                 rows.extend(indices)
                 labels.extend([label] * len(indices))
-                onsets.extend(frame.iloc[indices]["est_idx"].to_numpy())
-            order = np.argsort(onsets, kind="stable")
+                candidate_onsets.extend(frame.iloc[indices]["est_idx"].to_numpy())
+            order = np.argsort(candidate_onsets, kind="stable")
             self.candidate_samples = np.column_stack((labels, rows)).astype(np.int64)[order]
         else:
             # Deferred temporal selection owns its RNG; retain legacy draws here only.
@@ -346,7 +393,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             self.cache_window_from = max(0, int(starts.min()))
             self.cache_window_to = int(ends.max())
 
-    def get_window_bounds(self):
+    def get_window_bounds(self) -> Tuple[NDArray[np.int64], NDArray[np.int64], NDArray[np.int64]]:
         """Return start/end sample indices and labels without reading neural data."""
         if self.candidate_samples is not None:
             labels, rows = self.candidate_samples.T
@@ -363,7 +410,12 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         return (onsets - int(self.start_neural_data_before_word_onset),
                 onsets + int(self.end_neural_data_after_word_onset), labels.copy())
 
-    def _get_neural_data(self, window_from, window_to, force_output_indices=False):
+    def _get_neural_data(
+        self,
+        window_from: int,
+        window_to: int,
+        force_output_indices: bool = False,
+    ) -> SampleData:
         if not self.output_indices and not force_output_indices:
             self.subject.load_neural_data(self.trial_id, cache_window_from=self.cache_window_from, cache_window_to=self.cache_window_to)
             input = self.subject.get_all_electrode_data(self.trial_id, window_from=window_from, window_to=window_to)
@@ -373,7 +425,11 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         else:
             return window_from, window_to # just return the window indices
 
-    def _positive_negative_getitem__(self, idx, force_output_indices=False):
+    def _positive_negative_getitem__(
+        self,
+        idx: int,
+        force_output_indices: bool = False,
+    ) -> Tuple[SampleData, int]:
         # Standalone datasets retain interleaving; deferred candidates are chronological.
         if self.candidate_samples is None:
             current_label = (idx+1) % self.n_classes
@@ -390,9 +446,13 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
         return input, current_label
         
         
-    def __len__(self):
+    def __len__(self) -> int:
         return self.n_samples
-    def __getitem__(self, idx, force_output_indices=False):
+    def __getitem__(
+        self,
+        idx: int,
+        force_output_indices: bool = False,
+    ) -> Union[Sample, Tuple[SampleData, int]]:
         if idx >= self.n_samples:
             raise IndexError(f"Index {idx} out of bounds for dataset of size {self.n_samples}")
         input, label = self._positive_negative_getitem__(idx, force_output_indices=force_output_indices)

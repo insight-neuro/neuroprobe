@@ -1,25 +1,40 @@
 """Shared recording-time folds; support exclusion precedes balancing and caps."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, TypedDict
 from numbers import Integral, Real
 
 import numpy as np
 
+try:
+    from numpy.typing import ArrayLike, NDArray
+except ImportError:  # NumPy < 1.21
+    if not TYPE_CHECKING:
+        ArrayLike = Any
+        NDArray = np.ndarray
+
 from .config import NEUROPROBE_GLOBAL_RANDOM_SEED
 
 
+class FoldIndices(TypedDict):
+    indices: Dict[str, NDArray[np.intp]]
+    temporal_split: Dict[str, Any]
+
+
 def temporal_fold_indices(
-    start,
-    end,
-    labels,
+    start: ArrayLike,
+    end: ArrayLike,
+    labels: ArrayLike,
     *,
-    recording_n_samples,
-    sampling_rate,
-    n_classes,
-    max_samples=None,
-    target_only=False,
-    source_span=None,
-    label_bounds=None,
-):
+    recording_n_samples: int,
+    sampling_rate: float,
+    n_classes: int,
+    max_samples: Optional[int] = None,
+    target_only: bool = False,
+    source_span: Optional[Tuple[int, int]] = None,
+    label_bounds: Optional[Tuple[ArrayLike, ArrayLike]] = None,
+) -> List[FoldIndices]:
     """Select recording-time folds from full candidate windows expressed as raw sample indices.
 
     Within-session training uses the opposite half in each fold. Validation/test
