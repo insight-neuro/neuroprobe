@@ -8,9 +8,13 @@ const shading = document.querySelector('#shading');
 const jump = document.querySelector('#jump');
 const release = document.querySelector('#release');
 const phone = matchMedia('(max-width: 660px)');
-const bodies = [...table.tBodies];
-const headers = [...table.tHead.querySelectorAll('[scope=col]')];
-let activeBody = bodies[0];
+const v02 = document.querySelector('#v02').content.querySelector('table');
+const boards = {
+    'v0.1': {tasks: table.tHead.rows[1], bodies: [...table.tBodies]},
+    'v0.2': {tasks: v02.tHead.rows[0], bodies: [...v02.tBodies]}
+};
+const headers = [table, v02].flatMap(board => [...board.tHead.querySelectorAll('[scope=col]')]);
+let activeBody;
 let sortHeader = table.querySelector('th.total');
 let ascending = false;
 
@@ -48,7 +52,7 @@ for (let i = 0; i < 8; i++) {
     swatch.style.background = color(i / 7);
     scale.append(swatch);
 }
-bodies.forEach(shadeSplit);
+for (const board of Object.values(boards)) board.bodies.forEach(shadeSplit);
 
 // Move the actual cells so reading order, keyboard access and sorting stay in sync.
 function arrangeColumns() {
@@ -95,7 +99,12 @@ function filterRows() {
         if (!row.hidden) matches++;
     }
     viewport.hidden = jump.hidden = !matches;
-    document.querySelector('#noresults').hidden = Boolean(matches);
+    const empty = document.querySelector('#noresults');
+    empty.hidden = Boolean(matches);
+    const hasRows = Boolean(activeBody.querySelector('tr.data'));
+    empty.querySelector('p').textContent = hasRows ? 'No matching submissions.'
+        : 'No ' + release.value + ' submissions for this split yet.';
+    document.querySelector('#clear').hidden = !hasRows;
     updateJump();
     pinHeadings();
 }
@@ -114,8 +123,8 @@ for (const header of headers) {
 }
 
 function activate(tab) {
-    activeBody = document.getElementById(tab.id + '-rows');
-    for (const body of bodies) body.hidden = body !== activeBody;
+    activeBody = table.tBodies[tabs.indexOf(tab)];
+    for (const body of table.tBodies) body.hidden = body !== activeBody;
     for (const other of tabs) {
         other.setAttribute('aria-selected', String(tab === other));
         other.tabIndex = tab === other ? 0 : -1;
@@ -177,21 +186,41 @@ shading.onchange = () => {
     table.classList.toggle('plain', !shading.checked);
     document.querySelector('.legend').hidden = !shading.checked;
 };
+const dataLink = document.querySelector('.sources a');
+const dataRoot = dataLink.href;
+function showVersion() {
+    const {tasks, bodies} = boards[release.value];
+    if (tasks !== table.tHead.rows[1]) {
+        table.tHead.rows[1].replaceWith(tasks);
+        bodies.forEach((body, i) => table.tBodies[i].replaceWith(body));
+    }
+    const count = tasks.cells.length;
+    const [language, audio, vision] = table.querySelectorAll('col.score');
+    const visual = count - language.span - audio.span;
+    vision.span = visual;
+    table.querySelector('th[scope=colgroup]:last-child').colSpan = visual;
+    table.style.setProperty('--tasks', count);
+    const hasData = bodies.some(body => body.querySelector('tr.data'));
+    dataLink.href = dataRoot + (release.value === 'v0.2' && hasData ? '/v0.2' : '');
+    sortHeader = table.querySelector('th.total');
+    ascending = false;
+    arrangeColumns();
+    activate(tabs.find(tab => tab.getAttribute('aria-selected') === 'true'));
+}
+
 release.onchange = () => {
-    document.querySelector('#current').hidden = release.value === 'next';
-    document.querySelector('#next').hidden = release.value !== 'next';
-};
-document.querySelector('#back').onclick = () => {
-    release.value = 'current';
-    release.onchange();
-    release.focus();
+    showVersion();
+    if (location.protocol === 'file:') return;
+    const url = new URL(location.href);
+    if (release.value === 'v0.2') url.searchParams.set('version', release.value);
+    else url.searchParams.delete('version');
+    history.replaceState(null, '', url);
 };
 
 table.classList.add('enhanced');
-arrangeColumns();
-activate(tabs[0]);
+release.value = new URLSearchParams(location.search).get('version') === 'v0.2' ? 'v0.2' : 'v0.1';
+showVersion();
 shading.onchange();
-release.onchange();
 phone.addEventListener('change', arrangeColumns);
 viewport.addEventListener('scroll', updateJump, {passive: true});
 window.addEventListener('scroll', pinHeadings, {passive: true});

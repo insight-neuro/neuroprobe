@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from website.parse_leaderboard_results import LeaderboardParser, SPLITS, author_cell
+from website.parse_leaderboard_results import LeaderboardParser, SPLITS, author_cell, check_version
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,7 @@ def site(tmp_path):
     return tmp_path / "index.html"
 
 
-def add_model(root, folder, split, score, url=""):
+def add_model(root, folder, split, score, url="", version=None):
     path = root / folder
     (path / split).mkdir(parents=True)
     meta = {
@@ -33,9 +33,13 @@ def add_model(root, folder, split, score, url=""):
         "organization_url": url,
         "timestamp": 86400,
     }
+    tasks = TASKS
+    if version:
+        meta["neuroprobe_version"] = version
+        tasks = TASKS[:-3] + ["delta_frame_brightness", "face_num"]
     (path / "metadata.json").write_text(json.dumps(meta))
     # Different scores per task, created in reverse order to catch positional mapping.
-    for i, task in reversed(list(enumerate(TASKS))):
+    for i, task in reversed(list(enumerate(tasks))):
         folds = [{"test_roc_auc": score + i / 1000 + delta} for delta in (-0.01, 0.01)]
         population = {
             "one_second_after_onset": {"folds": folds},
@@ -58,7 +62,7 @@ def test_new_submission_rebuilds_only_its_split(site):
     assert page.split("<!-- END population_within_session -->")[1] == before.split(
         "<!-- END population_within_session -->"
     )[1]
-    assert re.findall(r'data-task="(\w+)"', page) == TASKS
+    assert re.findall(r'data-task="(\w+)"', page.split("<template")[0]) == TASKS
     assert page.count('class="data"') == 3
     assert page.count("Same &lt;model&gt; &amp; name") == 3
     assert "1970-01-02" in page
@@ -70,6 +74,25 @@ def test_new_submission_rebuilds_only_its_split(site):
     assert values == [f"{base + i / 1000:.3f}" for base in (0.8, 0.6, 0.5) for i in range(15)]
     parser.run()
     assert site.read_text() == page
+
+
+def test_versions_rank_independently(site):
+    root = site.parent / "submissions"
+    add_model(root, "model", SPLITS[0], 0.6)
+    add_model(root / "v0.2", "model", SPLITS[0], 0.8005, version="0.2.0.dev13")
+    LeaderboardParser(root, site.parent).run()
+    old, new = site.read_text().split("<template")
+    assert re.findall(r'class="total">([\d.]+)', old) == ["0.607"]
+    assert re.findall(r'class="total">([\d.]+)', new) == ["0.807"]
+    assert 'data-task="delta_frame_brightness"' in new
+    assert 'data-task="frame_brightness"' not in new and 'data-task="local_flow"' not in new
+    assert new.count('class="heat') == 14
+
+
+@pytest.mark.parametrize("package", [None, "0.1.8", "0.2", "0.2.0.dev5"])
+def test_v02_requires_compatible_package(package):
+    with pytest.raises(ValueError):
+        check_version({"neuroprobe_version": package} if package else {}, "v0.2")
 
 
 def test_real_submissions_render_and_regenerate_stably(site):

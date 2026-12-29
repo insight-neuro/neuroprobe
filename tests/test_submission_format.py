@@ -7,36 +7,22 @@ This test ensures all submissions follow the guidelines in SUBMIT.md.
 import os
 import json
 import re
+import runpy
 import pytest
 from pathlib import Path
-from typing import Dict, List, Set, Any
+from typing import Dict, Any
 
-# Import the task mapping from neuroprobe config
-import sys
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+from website.parse_leaderboard_results import SPLITS, check_version, find_submissions, task_columns
 
-# Set a dummy environment variable to avoid import errors
-os.environ.setdefault('ROOT_DIR_BRAINTREEBANK', '/tmp')
+# Read the Lite definitions without importing torch or loading any recordings.
+os.environ.setdefault("ROOT_DIR_BRAINTREEBANK", "/tmp")
+CONFIG = runpy.run_path(str(Path(__file__).resolve().parents[1] / "neuroprobe/config.py"))
+RECORDINGS = {f"btbank{s}_{t}" for s, t in CONFIG["NEUROPROBE_LITE_SUBJECT_TRIALS"]}
 
-NEUROPROBE_TASKS_MAPPING = {    
-    'onset': 'Sentence Onset',
-    'speech': 'Speech',
-    'volume': 'Volume', 
-    'delta_volume': 'Delta Volume',
-    'pitch': 'Voice Pitch',
 
-    'word_index': 'Word Position',
-    'word_gap': 'Inter-word Gap',
-    'gpt2_surprisal': 'GPT-2 Surprisal',
-    'word_head_pos': 'Head Word Position',
-    'word_part_speech': 'Part of Speech',
+def test_current_task_columns():
+    assert {task[0] for task in task_columns("v0.2")} == set(CONFIG["NEUROPROBE_TASKS"])
 
-    'word_length': 'Word Length',
-    'global_flow': 'Global Optical Flow',
-    'local_flow': 'Local Optical Flow',
-    'frame_brightness': 'Frame Brightness',
-    'face_num': 'Number of Faces',
-}
 
 class TestSubmissionFormat:
     """Test class to validate submission format requirements."""
@@ -52,12 +38,16 @@ class TestSubmissionFormat:
         if not leaderboard_dir.exists():
             pytest.skip("Leaderboard directory does not exist")
         
-        submission_dirs = [d for d in leaderboard_dir.iterdir() if d.is_dir()]
+        submission_dirs = find_submissions(leaderboard_dir, "v0.1") + find_submissions(leaderboard_dir, "v0.2")
         if not submission_dirs:
             pytest.skip("No submissions found in leaderboard directory")
         
         return submission_dirs
     
+    def test_version_folder_layout(self, leaderboard_dir):
+        # A submission directly inside v0.2 (without a model folder) must not be skipped.
+        assert not (leaderboard_dir / "v0.2" / "metadata.json").exists()
+
     def test_submission_directory_naming_convention(self, submission_dirs):
         """Test that submission directories follow the naming convention: MODELNAME_AUTHORFIRSTNAME_AUTHORLASTNAME_DAY_MONTH_YEAR"""
         # Allow for more complex model names and author names that may contain underscores
@@ -97,6 +87,8 @@ class TestSubmissionFormat:
             with open(metadata_path, 'r') as f:
                 metadata = json.load(f)
             
+            check_version(metadata, "v0.2" if submission_dir.parent.name == "v0.2" else "v0.1")
+
             # Check required fields
             for field, expected_type in required_fields.items():
                 assert field in metadata, \
@@ -112,19 +104,22 @@ class TestSubmissionFormat:
     
     def test_split_directories_exist(self, submission_dirs):
         """Test that at least one valid split directory exists."""
-        valid_splits = {'Within-Session', 'Cross-Session', 'Cross-Subject'}
+        valid_splits = set(SPLITS)
         
         for submission_dir in submission_dirs:
             existing_splits = {d.name for d in submission_dir.iterdir() if d.is_dir() and d.name in valid_splits}
+            if submission_dir.parent.name == "v0.2":
+                assert {d.name for d in submission_dir.iterdir() if d.is_dir()} == existing_splits, submission_dir
             assert existing_splits, \
                 f"No valid split directories found in {submission_dir.name}. Expected at least one of: {valid_splits}"
     
     def test_population_json_files_exist(self, submission_dirs):
         """Test that all required population_TASKNAME.json files exist in each split directory."""
-        expected_tasks = set(NEUROPROBE_TASKS_MAPPING.keys())
-        valid_splits = {'Within-Session', 'Cross-Session', 'Cross-Subject'}
+        valid_splits = set(SPLITS)
         
         for submission_dir in submission_dirs:
+            version = "v0.2" if submission_dir.parent.name == "v0.2" else "v0.1"
+            expected_tasks = {task[0] for task in task_columns(version)}
             split_dirs = [d for d in submission_dir.iterdir() if d.is_dir() and d.name in valid_splits]
             
             for split_dir in split_dirs:
@@ -156,7 +151,7 @@ class TestSubmissionFormat:
             'evaluation_results': dict
         }
         
-        valid_splits = {'Within-Session', 'Cross-Session', 'Cross-Subject'}
+        valid_splits = set(SPLITS)
         
         for submission_dir in submission_dirs:
             split_dirs = [d for d in submission_dir.iterdir() if d.is_dir() and d.name in valid_splits]
@@ -180,6 +175,9 @@ class TestSubmissionFormat:
                     assert isinstance(eval_results, dict) and eval_results, \
                         f"evaluation_results must be a non-empty dict in {pop_file.name} in {submission_dir.name}/{split_dir.name}"
                     
+                    if submission_dir.parent.name == "v0.2":
+                        assert set(eval_results) == RECORDINGS, f"Expected all Lite recordings in {pop_file}"
+
                     # Check each session result
                     for session_id, session_data in eval_results.items():
                         self._validate_session_data(session_data, session_id, pop_file, submission_dir, split_dir)
@@ -196,6 +194,12 @@ class TestSubmissionFormat:
         assert isinstance(population_data, dict), \
             f"'population' must be a dict for {session_id} in {pop_file.name} in {submission_dir.name}/{split_dir.name}"
         
+        if submission_dir.parent.name == "v0.2":
+            window = population_data.get("one_second_after_onset", {})
+            assert (window.get("time_bin_start"), window.get("time_bin_end")) == (0, 1), (pop_file, session_id)
+            expected = CONFIG["NEUROPROBE_LITE_N_FOLDS"] if split_dir.name == "Within-Session" else 1
+            assert len(window.get("folds", [])) == expected, (pop_file, session_id)
+
         # Check for time bin data (typically 'one_second_after_onset')
         for time_bin_name, time_bin_data in population_data.items():
             assert isinstance(time_bin_data, dict), \
@@ -236,7 +240,7 @@ class TestSubmissionFormat:
         for field, expected_type in required_fold_fields.items():
             assert field in fold, \
                 f"Required field '{field}' missing from fold {fold_idx} for {session_id} in {pop_file.name} in {submission_dir.name}/{split_dir.name}"
-            assert isinstance(fold[field], expected_type), \
+            assert type(fold[field]) in expected_type, \
                 f"Field '{field}' has wrong type in fold {fold_idx} for {session_id} in {pop_file.name} in {submission_dir.name}/{split_dir.name}. Expected {expected_type}, got {type(fold[field])}"
             
             # Validate metric ranges (0-1 for accuracy and ROC AUC)

@@ -5,28 +5,31 @@ This document describes the steps which you must follow to submit your results t
 To get a sense of how to use Neuroprobe to evaluate your models, please check out the `quickstart.ipynb` notebook at [examples/quickstart.ipynb](https://github.com/azaho/neuroprobe/blob/main/examples/quickstart.ipynb).
 For more advanced examples, please see the rest of the [examples/](https://github.com/azaho/neuroprobe/blob/main/examples/) directory!
 
+## Benchmark version
+
+Put each new v0.2 submission in `leaderboard/v0.2/MODELNAME_AUTHORFIRSTNAME_AUTHORLASTNAME_DAY_MONTH_YEAR/`.
+In `metadata.json`, record the exact `neuroprobe_version` from the **evaluation environment**.
+Run `python -c "from importlib.metadata import version; print(version('neuroprobe'))"` for an installed package, or check `neuroprobe.__version__` in the source checkout.
+The v0.2 board accepts 0.2.x releases and compatible development builds 0.2.0.dev11 through dev14. Use the current splits, Lite electrodes and MNI coordinates. Reuse earlier outputs only if the inputs are unchanged for that model.
+
+Historical v0.1 entries remain directly under `leaderboard/` with their original 15 tasks. Missing package versions there mean the patch release is unknown. The website opens on v0.1 and links directly to [v0.2](https://neuroprobe.dev/?version=v0.2). Each board ranks its submissions independently.
+
 ## Train/Val/Test Splits
 
 To submit to the Neuroprobe leaderboard, you MUST use the exact train/val/test splits that are provided by the Neuroprobe package:
 ```python
 from neuroprobe import BrainTreebankSubject
-subject = BrainTreebankSubject(subject_id=1, cache=True, 
-                               dtype=torch.float32, coordinates_type="cortical")
+from neuroprobe.config import NEUROPROBE_LITE_ELECTRODES
+subject = BrainTreebankSubject(subject_id=1, cache=True)
+subject.set_electrode_subset(NEUROPROBE_LITE_ELECTRODES[subject.subject_identifier])
 
 # options: generate_splits_within_session, generate_splits_cross_session, generate_splits_cross_subject
 from neuroprobe import generate_splits_cross_session
 splits = generate_splits_cross_session(test_subject=subject, test_trial_id=2, 
                                        eval_name="gpt2_surprisal", output_indices=False)
-print(splits[0])
+print(splits[0].keys())
 ```
-will give the following output:
-```python
-{
-    "train_dataset": BrainTreebankSubjectTrialBenchmarkDataset,
-    "val_dataset": BrainTreebankSubjectTrialBenchmarkDataset,
-    "test_dataset": BrainTreebankSubjectTrialBenchmarkDataset
-}
-```
+Each fold includes `train_dataset`, `val_dataset`, `test_dataset` and `temporal_split`.
 
 ## Pretraining guidelines
 For the validity of the evaluation on Neuroprobe, **no models can be pretrained on the same data that underlies the Neuroprobe evaluation**. So, the following sessions are off-limits, with pretraining on them NOT allowed:
@@ -50,7 +53,7 @@ Please see these session parts uploaded [here (Google Drive link)](https://drive
 The files in the link above ideally should be fine to just drop into the braintreebank folder, as they follow the same h5 format as the other trials.
 
 ## Formatting results
-Note that for the Cross-Session split, Neuroprobe contains 12 recording sessions x 15 tasks = 180 different evaluations, which will be eventually combined together on the leaderboard. (For the Cross-Subject split, subject 2 is not evaluated on, which leaves 10 recording sessions x 15 tasks = 150 evaluations.)
+For each submitted split, include all 14 binary Lite tasks and all 12 recordings listed above, including subject 2 for Cross-Subject. Report `test_roc_auc` in the 0–1 second window for every fold. Within-Session has two folds per recording (336 scores). Cross-Session and Cross-Subject each have one (168 scores). The leaderboard averages fold AUROCs per task, then averages the 14 task means.
 
 The evaluation results are aggregated per task, in files named `population_TASKNAME.json`. Those JSON files must be structured like below:
 ```python
@@ -95,18 +98,18 @@ neuroprobe.config.NEUROPROBE_TASKS_MAPPING = {
 
     'word_length': 'Word Length',
     'global_flow': 'Global Optical Flow',
-    'local_flow': 'Local Optical Flow',
-    'frame_brightness': 'Frame Brightness',
+    'delta_frame_brightness': 'Delta Frame Brightness',
     'face_num': 'Number of Faces',
 }
 ```
 
 ## Submission guidelines
-Results are submitted to the Neuroprobe leaderboard via a pull request to the Neuroprobe github repository. Fork the Neuroprobe repository, then, in the folder `leaderboard`, make a directory with the following name: `MODELNAME_AUTHORFIRSTNAME_AUTHORLASTNAME_DAY_MONTH_YEAR`. This directory must contain:
-- Either a folder `Within-Session`, or a folder `Cross-Session`, `Cross-Session`, or any combination (whichever exists will determine where the results will be uploaded on the Neuroprobe website). The contents of this folder must follow the structure from the section "Formatting results" above.
+Submit a pull request with the following contents in your model directory:
+- One or more of `Within-Session/`, `Cross-Session/` and `Cross-Subject/`, each containing the task files described above.
 - A file `metadata.json`, with the following structure:
 ```python
 {
+    "neuroprobe_version": "0.2.0.dev14",         # Replace with the version used for evaluation.
     "model_name": "Linear Regression",           # Name of the model
     "description": "Linear Regression model",    # Brief description of the model
     "author": "John Doe",                        # Name of the submitting author to the leaderboard
@@ -127,5 +130,4 @@ SIGN **Full Name Of Submitting Author**
 [If the data intersects, please explain here]
 ```
 
-Finally, submit a pull request from the repository to the Neuroprobe repository. We will review it as soon as possible. If the pull request gets merged, the results will be automatically updated on the Neuroprobe website. 
-NOTE: The Neuroprobe repository contains automatic tests to ensure the format of the submission is correct according to the 'Submission Guidelines' section above. If a test fails, please note what was the issue, withdraw the PR, fix the issue, and resubmit the PR. You may run the tests on your own local copy to ensure they pass before submitting the PR.
+Run `python -m pytest tests/test_submission_format.py tests/test_website.py` from the repository root before submitting. To preview the boards locally, run `python website/parse_leaderboard_results.py` and open `website/index.html`. Only submit your model directory. The site rebuilds automatically after submission changes reach main.

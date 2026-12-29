@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'leaderboard/**'
+      - 'neuroprobe/config.py'
       - 'tests/test_submission_format.py'
       - 'tests/test_website.py'
       - 'website/**'
@@ -11,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'leaderboard/**'
+      - 'neuroprobe/config.py'
       - 'tests/test_submission_format.py'
       - 'tests/test_website.py'
       - 'website/**'
