@@ -1,0 +1,37 @@
+name: Benchmark checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install CPU dependencies and build the wheel
+        run: |
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install build pytest ruff
+          python -m build --wheel
+          python -m pip install dist/*.whl
+      - name: Check package and benchmark tests
+        run: |
+          ruff check
+          ruff format --check tests/test_benchmark.py
+          python -m pytest tests
+      - name: Check the installed package outside the checkout
+        working-directory: ${{ runner.temp }}
+        env:
+          ROOT_DIR_BRAINTREEBANK: ${{ runner.temp }}
+        run: python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_benchmark.py"
