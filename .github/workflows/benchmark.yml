@@ -33,6 +33,6 @@ jobs:
           python -m pytest tests
       - name: Check the installed package outside the checkout
         working-directory: ${{ runner.temp }}
-        env:
-          ROOT_DIR_BRAINTREEBANK: ${{ runner.temp }}
-        run: python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_benchmark.py"
+        run: |
+          python -c "from importlib.resources import files; assert (files('neuroprobe') / 'py.typed').is_file()"
+          python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_benchmark.py"
