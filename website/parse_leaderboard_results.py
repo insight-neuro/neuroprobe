@@ -121,6 +121,8 @@ def author_cell(metadata):
             author = anchor
         else:
             org = anchor
+    if metadata.get("neuroprobe_rerun") is True:
+        org += ' <span class="rerun">(Neuroprobe re-run)</span>'
     return f'{author} <span class="org">{org}</span>'
 
 

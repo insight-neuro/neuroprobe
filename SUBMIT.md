@@ -108,6 +108,8 @@ neuroprobe.config.NEUROPROBE_TASKS_MAPPING = {
 ```
 
 ## Submission guidelines
+For evaluations repeated by the Neuroprobe team, keep the original author, organization and URL. Add `"neuroprobe_rerun": true` to `metadata.json` to show “(Neuroprobe re-run)” beside the organization. The team running the new evaluation supplies its own attestation.
+
 Submit a pull request with the following contents in your model directory:
 - One or more of `Within-Session/`, `Cross-Session/` and `Cross-Subject/`, each containing the task files described above.
 - A file `metadata.json`, with the following structure:

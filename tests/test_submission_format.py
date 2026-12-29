@@ -82,7 +82,8 @@ class TestSubmissionFormat:
             'timestamp': (int, float)
         }
         optional_fields = {
-            'logo_url': str
+            'logo_url': str,
+            'neuroprobe_rerun': bool,
         }
         
         for submission_dir in submission_dirs:

@@ -120,3 +120,12 @@ def test_real_submissions_render_and_regenerate_stably(site):
 def test_invalid_or_missing_link_keeps_plain_credit(url):
     meta = {"author": "<author>", "organization": "A & B", "organization_url": url}
     assert author_cell(meta) == '&lt;author&gt; <span class="org">A &amp; B</span>'
+
+
+def test_rerun_preserves_original_credit():
+    meta = {"author": "A", "organization": "Lab", "organization_url": "https://example.org"}
+    original = author_cell(meta)
+    assert "re-run" not in original
+    assert author_cell(dict(meta, neuroprobe_rerun=True)) == original.replace(
+        "Lab</a>", 'Lab</a> <span class="rerun">(Neuroprobe re-run)</span>'
+    )
