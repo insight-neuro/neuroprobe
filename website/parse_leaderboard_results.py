@@ -30,7 +30,7 @@ COMMON_GROUPS = (
     ),
     (
         ("volume", "Volume", "Volume", ""),
-        ("delta_volume", "Delta Volume", "Δ<br>volume", ""),
+        ("delta_volume", "Delta Volume", "Delta<br>volume", ""),
         ("pitch", "Voice Pitch", "Voice<br>pitch", ""),
     ),
 )
@@ -45,7 +45,7 @@ VISION = {
     ),
     "v0.2": (
         FLOW,
-        ("delta_frame_brightness", "Delta Frame Brightness", "Δ<br>brightness", "Δ<br>bright."),
+        ("delta_frame_brightness", "Delta Frame Brightness", "Delta<br>brightness", "Delta<br>bright."),
         FACES,
     ),
 }
