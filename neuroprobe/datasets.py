@@ -14,7 +14,21 @@ except ImportError:  # NumPy < 1.21
     if not TYPE_CHECKING:
         NDArray = np.ndarray
 
-from .config import *
+from .config import (
+    BRAINTREEBANK_SUBJECT_TRIAL_MOVIE_NAME_MAPPING, END_NEURAL_DATA_AFTER_WORD_ONSET,
+    NEUROPROBE_GLOBAL_RANDOM_SEED, NEUROPROBE_LITE_ELECTRODES, NEUROPROBE_LITE_MAX_SAMPLES,
+    NEUROPROBE_LITE_SUBJECT_TRIALS, NEUROPROBE_NANO_ELECTRODES, NEUROPROBE_NANO_MAX_SAMPLES,
+    NEUROPROBE_NANO_SUBJECT_TRIALS, PITCH_VOLUME_FEATURES_DIR, ROOT_DIR,
+    SAVE_SUBJECT_TRIAL_DF_DIR, START_NEURAL_DATA_BEFORE_WORD_ONSET, _require_root,
+    get_sampling_rate,
+    # Keep configuration names exposed by earlier versions of this module.
+    DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID, MNI_COORDS_DIR,
+    NEURAL_DATA_NONVERBAL_WINDOW_OVERLAP, NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME,
+    NEUROPROBE_ELECTRODES, NEUROPROBE_FULL_SUBJECT_TRIALS, NEUROPROBE_LITE_CROSS_SUBJECT_PAIRS,
+    NEUROPROBE_LITE_N_FOLDS, NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT, NEUROPROBE_MAX_SAMPLES,
+    NEUROPROBE_NANO_N_FOLDS, NEUROPROBE_N_FOLDS, NEUROPROBE_SUBJECT_TRIALS, NEUROPROBE_TASKS,
+    NEUROPROBE_TASKS_MAPPING, SAMPLING_RATE,
+)
 from .braintreebank_subject import BrainTreebankSubject
 
 # Defining the names of evaluations and preparing them for downstream processing
@@ -202,7 +216,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             self.all_words_df = self.all_words_df.dropna(subset=[eval_name]).reset_index(drop=True)
 
         # Add the original features from braintreebank to the all_words_df
-        transcript_file_format = os.path.join(ROOT_DIR, f'transcripts/{self.movie_name}/features.csv')
+        transcript_file_format = os.path.join(_require_root(ROOT_DIR), f'transcripts/{self.movie_name}/features.csv')
         original_features_df = pd.read_csv(transcript_file_format.format(self.movie_name)).set_index('Unnamed: 0')
         # Add new columns from words_df using original_index mapping
         new_columns = [col for col in original_features_df.columns if col not in self.all_words_df.columns]
