@@ -45,8 +45,12 @@ class TestSubmissionFormat:
         return submission_dirs
     
     def test_version_folder_layout(self, leaderboard_dir):
-        # A submission directly inside v0.2 (without a model folder) must not be skipped.
-        assert not (leaderboard_dir / "v0.2" / "metadata.json").exists()
+        # Prevent misplaced submissions from silently disappearing from the site.
+        assert not (leaderboard_dir / "metadata.json").exists()
+        for folder in leaderboard_dir.iterdir():
+            if folder.is_dir():
+                assert folder.name in {"v0.1", "v0.2"}, folder
+                assert not (folder / "metadata.json").exists(), folder
 
     def test_submission_directory_naming_convention(self, submission_dirs):
         """Test that submission directories follow the naming convention: MODELNAME_AUTHORFIRSTNAME_AUTHORLASTNAME_DAY_MONTH_YEAR"""
@@ -87,7 +91,7 @@ class TestSubmissionFormat:
             with open(metadata_path, 'r') as f:
                 metadata = json.load(f)
             
-            check_version(metadata, "v0.2" if submission_dir.parent.name == "v0.2" else "v0.1")
+            check_version(metadata, submission_dir)
 
             # Check required fields
             for field, expected_type in required_fields.items():
@@ -118,7 +122,7 @@ class TestSubmissionFormat:
         valid_splits = set(SPLITS)
         
         for submission_dir in submission_dirs:
-            version = "v0.2" if submission_dir.parent.name == "v0.2" else "v0.1"
+            version = submission_dir.parent.name
             expected_tasks = {task[0] for task in task_columns(version)}
             split_dirs = [d for d in submission_dir.iterdir() if d.is_dir() and d.name in valid_splits]
             

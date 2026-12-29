@@ -12,7 +12,7 @@ import argparse
 parser = argparse.ArgumentParser(description='Create performance figure for Neuroprobe leaderboard submissions')
 parser.add_argument('--split_type', type=str, default='CrossSession',
                     help='Split type to use (WithinSession or CrossSession or CrossSubject)')
-parser.add_argument('--leaderboard_dir', type=str, default='leaderboard',
+parser.add_argument('--leaderboard_dir', type=str, default='leaderboard/v0.1',
                     help='Path to the leaderboard directory containing model submission folders')
 parser.add_argument('--output_dir', type=str, default='analyses/figures',
                     help='Directory to write figures, tables, and JSON output to')

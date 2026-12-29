@@ -7,12 +7,16 @@ For more advanced examples, please see the rest of the [examples/](https://githu
 
 ## Benchmark version
 
-Put each new v0.2 submission in `leaderboard/v0.2/MODELNAME_AUTHORFIRSTNAME_AUTHORLASTNAME_DAY_MONTH_YEAR/`.
-In `metadata.json`, record the exact `neuroprobe_version` from the **evaluation environment**.
-Run `python -c "from importlib.metadata import version; print(version('neuroprobe'))"` for an installed package, or check `neuroprobe.__version__` in the source checkout.
-The v0.2 board accepts 0.2.x releases and compatible development builds 0.2.0.dev11 through dev14. Use the current splits, Lite electrodes and MNI coordinates. Reuse earlier outputs only if the inputs are unchanged for that model.
+Both boards accept new submissions. Create a directory named `MODELNAME_AUTHORFIRSTNAME_AUTHORLASTNAME_DAY_MONTH_YEAR` under the matching version.
 
-Historical v0.1 entries remain directly under `leaderboard/` with their original 15 tasks. Missing package versions there mean the patch release is unknown. The website opens on v0.1 and links directly to [v0.2](https://neuroprobe.dev/?version=v0.2). Each board ranks its submissions independently.
+| Board | Directory | Tasks | Test recordings per split |
+| --- | --- | --- | --- |
+| [v0.1](https://neuroprobe.dev/) (default) | `leaderboard/v0.1/` | 15, including `frame_brightness` and `local_flow` | 12, except Cross-Subject uses 10 (excludes subject 2) |
+| [v0.2](https://neuroprobe.dev/?version=v0.2) | `leaderboard/v0.2/` | 14, replacing those two tasks with `delta_frame_brightness` | 12, including subject 2 for Cross-Subject |
+
+In `metadata.json`, set `neuroprobe_version` to the exact package version from the evaluation environment, e.g. `"0.1.8"` or `"0.2.0.dev14"`. Check `neuroprobe.__version__` in that environment. Only the original submissions listed in [historical.txt](leaderboard/v0.1/historical.txt) may use `"0.1.*"` for an unknown patch release.
+
+Use the splits and Lite electrodes from the version you evaluated. For v0.1, follow the [v0.1.8 examples](https://github.com/insight-neuro/neuroprobe/tree/v0.1.8/examples). The examples below use v0.2. The v0.2 board accepts 0.2.x releases and compatible builds 0.2.0.dev11 through dev14. Use MNI coordinates and reuse older results only when the model inputs are unchanged.
 
 ## Train/Val/Test Splits
 
@@ -53,7 +57,7 @@ Please see these session parts uploaded [here (Google Drive link)](https://drive
 The files in the link above ideally should be fine to just drop into the braintreebank folder, as they follow the same h5 format as the other trials.
 
 ## Formatting results
-For each submitted split, include all 14 binary Lite tasks and all 12 recordings listed above, including subject 2 for Cross-Subject. Report `test_roc_auc` in the 0–1 second window for every fold. Within-Session has two folds per recording (336 scores). Cross-Session and Cross-Subject each have one (168 scores). The leaderboard averages fold AUROCs per task, then averages the 14 task means.
+For each submitted split, include all binary Lite tasks and test recordings for your board. Report `test_roc_auc` in the 0–1 second window for every fold. Within-Session has two folds per recording. Cross-Session and Cross-Subject each have one. Each board averages fold AUROCs per task, then averages its task means.
 
 The evaluation results are aggregated per task, in files named `population_TASKNAME.json`. Those JSON files must be structured like below:
 ```python
@@ -81,7 +85,7 @@ The evaluation results are aggregated per task, in files named `population_TASKN
     }
 }
 ```
-The `TASKNAME` come from the following list of tasks from the Neuroprobe config file (use the keys on the left as the `TASKNAME`):
+Use these v0.2 keys for `TASKNAME`. For v0.1, replace `delta_frame_brightness` with both `frame_brightness` and `local_flow`.
 ```python
 neuroprobe.config.NEUROPROBE_TASKS_MAPPING = {
     'onset': 'Sentence Onset',

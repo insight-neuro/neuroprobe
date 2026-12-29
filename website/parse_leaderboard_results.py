@@ -52,18 +52,24 @@ VISION = {
 
 
 def find_submissions(root, version):
-    folder = root / "v0.2" if version == "v0.2" else root
-    return sorted(d for d in folder.glob("*") if d.is_dir() and d != root / "v0.2")
+    return sorted(d for d in (root / version).glob("*") if d.is_dir())
 
 
-def check_version(metadata, version):
+def check_version(metadata, directory):
+    version = directory.parent.name
     package = metadata.get("neuroprobe_version")
-    if version == "v0.1" and "neuroprobe_version" not in metadata:
-        return  # Historical submissions predate package tracking.
-    # Earlier dev builds had different tasks, splits or electrodes.
-    pattern = r"0\.2\.(?:0\.dev1[1-4]|0|[1-9]\d*)" if version == "v0.2" else r"0\.1\.\d+"
-    if not isinstance(package, str) or not re.fullmatch(pattern, package):
-        raise ValueError(f"Expected an exact {version} neuroprobe_version, got {package!r}")
+    if version == "v0.1" and package == "0.1.*":
+        # Only entries published before package tracking can have an unknown patch.
+        history = directory.parent / "historical.txt"
+        if history.is_file() and directory.name in history.read_text(encoding="utf-8").splitlines():
+            return
+    patterns = {
+        "v0.1": r"0\.1\.(?:0|[1-9]\d*)",
+        # Earlier dev builds had different tasks, splits or electrodes.
+        "v0.2": r"0\.2\.(?:0\.dev1[1-4]|0|[1-9]\d*)",
+    }
+    if not isinstance(package, str) or not re.fullmatch(patterns[version], package):
+        raise ValueError(f"{directory}: expected an exact {version} neuroprobe_version, got {package!r}")
 
 
 def task_columns(version):
@@ -205,7 +211,7 @@ class LeaderboardParser:
         for directory in find_submissions(self.leaderboard_dir, version):
             submission = self.load_submission(directory)
             if submission:
-                check_version(submission["metadata"], version)
+                check_version(submission["metadata"], directory)
                 submissions.append(submission)
 
         return submissions
@@ -241,7 +247,7 @@ class LeaderboardParser:
                 badge = f'<span class="rank-badge {medal}">{rank}</span>'
             model = escape(meta["model_name"]).replace("_", "_<wbr>")
             package = meta.get("neuroprobe_version")
-            tooltip = f' title="Neuroprobe {escape(package)}"' if package else ""
+            tooltip = f' title="Neuroprobe {escape(package)}"' if package != "0.1.*" else ""
             yield '<tr class="data">'
             yield f'    <td class="rank">{badge}</td>'
             yield f'    <td class="model"{tooltip}>{model}</td>'
