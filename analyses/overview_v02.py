@@ -35,6 +35,8 @@ CAMPUSES = [
     (-118.285, 34.022, -1.6, -2.1),  # USC
     (-79.943, 40.443, -2.2, 4.5),  # Carnegie Mellon
     (-75.194, 39.953, 2, -4.4),  # Penn
+    # Neuroprobe Lite benchmark audit (ampladder, doi:10.5281/zenodo.23113593)
+    (-101.875, 33.585, 0, 0),  # Texas Tech
 ]
 
 
