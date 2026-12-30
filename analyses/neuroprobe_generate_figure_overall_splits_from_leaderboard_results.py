@@ -1,9 +1,14 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
+
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
-import json
-import os
-import argparse
+from matplotlib.artist import Artist
 
 ### PARSE ARGUMENTS ###
 
@@ -16,7 +21,10 @@ parser.add_argument('--output_dir', type=str, default=None,
 parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper model set and layout')
 args = parser.parse_args()
 if args.paper_v02:
-    from leaderboard_v02 import COLORS, paper_models, split_diagram
+    if TYPE_CHECKING:
+        from analyses.leaderboard_v02 import COLORS, paper_models, split_diagram
+    else:
+        from leaderboard_v02 import COLORS, paper_models, split_diagram
     plt.rcParams['pdf.fonttype'] = 42
 default_dir = 'analyses/figures/v0.2' if args.paper_v02 else 'analyses/figures'
 input_dir = args.input_dir or default_dir
@@ -56,7 +64,7 @@ model_display_name_aliases = {
     'GLIS-GNN (ST-GCN, Functional Graph)': 'GNN (ST-GCN)',
 }
 
-def get_display_name(model_name):
+def get_display_name(model_name: str) -> str:
     return model_display_name_aliases.get(model_name, model_name)
 
 ### COLLECT MODELS (UNION ACROSS SPLITS) ###
@@ -68,7 +76,7 @@ model_names = set()
 for split_type in split_types:
     model_names.update(all_data[split_type].get('Overall', {}).keys())
 
-def _model_overall_score(name):
+def _model_overall_score(name: str) -> Tuple[int, float]:
     """WithinSession Overall AUROC. Used to sort models so the best performers
     appear first. Models with no usable data sink to the bottom."""
     perf = all_data['WithinSession'].get('Overall', {}).get(name)
@@ -79,11 +87,12 @@ def _model_overall_score(name):
         return (1, 0.0)
     return (0, -float(mean))
 
-models = [{'name': name, 'short_name': name} for name in sorted(model_names, key=_model_overall_score)]
+models: List[Dict[str, Any]] = [{'name': name, 'short_name': name} for name in sorted(model_names, key=_model_overall_score)]
 
 ### PREPARING FOR PLOTTING ###
 
 import matplotlib.font_manager as fm
+
 font_path = 'analyses/font_arial.ttf'
 if os.path.exists(font_path):
     fm.fontManager.addfont(font_path)
@@ -140,7 +149,7 @@ for split_idx, split_type in enumerate(split_types):
 
 # Legend below the panels
 fig.subplots_adjust(bottom=0.3)
-handles = [plt.Rectangle((0, 0), 1, 1, color=model['color']) for model in models]
+handles: List[Artist] = [plt.Rectangle((0, 0), 1, 1, color=model['color']) for model in models]
 chance_line = plt.Line2D([0], [0], color='black', linestyle='--', alpha=0.5)
 handles.append(chance_line)
 
@@ -168,7 +177,7 @@ plt.close()
 
 ### SAVE COMBINED OVERALL TABLE ###
 
-combined = {}
+combined: Dict[str, Dict[str, Any]] = {}
 for model in models:
     combined[model['name']] = {}
     for split_type in split_types:
@@ -182,7 +191,7 @@ print(f'Saved combined performance data to {combined_json}')
 
 ### GENERATE LATEX TABLE ###
 
-def _fmt(perf):
+def _fmt(perf: Optional[Mapping[str, float]]) -> str:
     if perf is None:
         return "--"
     mean = perf.get('mean')

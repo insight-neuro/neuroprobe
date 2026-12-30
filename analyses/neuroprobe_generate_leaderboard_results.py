@@ -1,11 +1,12 @@
-import json
-import os
-import math
-import time
+from __future__ import annotations
 
 ### PARSE ARGUMENTS ###
-
 import argparse
+import json
+import os
+import time
+from typing import Any, Dict, List
+
 parser = argparse.ArgumentParser(description='Export v0.1 leaderboard submissions')
 parser.add_argument('--split_type', type=str, default='CrossSession',
                     help='Split type to use (WithinSession or CrossSession or CrossSubject)')
@@ -26,7 +27,7 @@ split_type_mapping = {
     'CrossSubject': 'Cross-Subject'
 }
 
-models = [
+models: List[Dict[str, Any]] = [
     {
         'name': 'Linear (raw voltage)',
         'short_name': 'Linear (voltage)',
@@ -138,7 +139,7 @@ for model in models:
 
 ### DEFINE RESULT PARSING FUNCTIONS ###
 
-def parse_results_for_leaderboard(model):
+def parse_results_for_leaderboard(model: Dict[str, Any]) -> Dict[str, Any]:
     """Parse results and return in leaderboard format for each task"""
     leaderboard_results = {}
     
@@ -208,7 +209,7 @@ def parse_results_for_leaderboard(model):
     
     return leaderboard_results
 
-def save_leaderboard_results(model, leaderboard_results):
+def save_leaderboard_results(model: Dict[str, Any], leaderboard_results: Dict[str, Any]) -> None:
     """Save results in leaderboard format"""
     # Create model directory
     leaderboard_name = model['name'].replace(' ', '_').replace('(', '').replace(')', '').replace('+', '').replace('-', '').replace('*', '').replace('/', '').replace('\\', '').replace('|', '').replace('"', '').replace("'", '').replace('`', '').replace('~', '').replace('!', '').replace('@', '').replace('#', '').replace('$', '').replace('%', '').replace('^', '').replace('&', '').replace('(', '').replace(')', '').replace('{', '').replace('}', '').replace('[', '').replace(']', '').replace(':', '').replace(';', '').replace(',', '').replace('.', '').replace('<', '').replace('>', '').replace('?', '').replace(' ', '_')

@@ -5,17 +5,20 @@
 Natural Earth 1:110m land (public domain):
 https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson
 """
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
+from typing import Any, Mapping, Sequence, Tuple
 
 import matplotlib.pyplot as plt
-from matplotlib.font_manager import get_font_names
 import numpy as np
+from matplotlib.font_manager import get_font_names
 from matplotlib.patches import Polygon
 
 # Campus centers (longitude, latitude) and marker offsets in PDF points.
@@ -43,15 +46,15 @@ CAMPUSES = [
 HEIGHT = 309 * 949 / 3143
 
 
-@plt.rc_context({'pdf.fonttype': 42, 'path.simplify': False})
-def map_panel(land, output):
+@plt.rc_context({'pdf.fonttype': 42, 'path.simplify': False})  # type: ignore[operator]  # Also a ContextDecorator.
+def map_panel(land: Sequence[Mapping[str, Any]], output: Path) -> None:
     center = (537 - 280.5) * 309 / 1779 - 3.5
 
-    def project(lon, lat):
+    def project(lon: np.ndarray, lat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         return 1.5 + (lon + 169.6) * 101 / 361.2, center - 26.5 + (lat + 56) * 53 / 140
 
     fig = plt.figure(figsize=(104 / 72, HEIGHT / 72))
-    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, 104), ylim=(0, HEIGHT))
+    ax = fig.add_axes((0, 0, 1, 1), xlim=(0, 104), ylim=(0, HEIGHT))
     ax.set_axis_off()
     for feature in land:
         if feature["bbox"][3] < -57:
@@ -71,7 +74,7 @@ def map_panel(land, output):
     plt.close(fig)
 
 
-def ellipses():
+def ellipses() -> str:
     # Six ellipses in the reference schematic's 1778.4-unit coordinate system.
     centers = [(x, y + d) for x, y in [(287.3, 288.1), (574.2, 288.1),
                (931.8, 288.1), (1226, 282.4)] for d in (-25.7, 0, 25.7)]
@@ -102,7 +105,7 @@ clip,width=15.80607bp]{original.png}}%
 """
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("schematic", type=Path)
     parser.add_argument("land", type=Path)

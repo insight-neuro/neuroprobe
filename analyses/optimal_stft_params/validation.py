@@ -8,14 +8,27 @@ recording/segment jobs once, then plot the complete grid:
 
 Use --folds PATH to plot an existing validation folds.csv without refitting.
 """
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
+from typing import TYPE_CHECKING, Callable, Iterator, Protocol, cast
 
 import numpy as np
 import pandas as pd
 
 from neuroprobe.config import NEUROPROBE_LITE_SUBJECT_TRIALS as RECORDINGS
 from neuroprobe.config import NEUROPROBE_TASKS_MAPPING as TASKS
+
+if TYPE_CHECKING:
+    from neuroprobe.datasets import BrainTreebankSubjectTrialBenchmarkDataset
+    from neuroprobe.train_test_splits import Fold
+
+    class WindowSubset(Protocol):
+        dataset: BrainTreebankSubjectTrialBenchmarkDataset
+
+        def __iter__(self) -> Iterator[tuple[tuple[int, int], int]]: ...
+
 
 SEGMENTS = [128, 256, 400, 512, 768, 1024]
 OVERLAPS = [0., .25, .5, .75, .875]
@@ -26,23 +39,29 @@ OUTPUT = Path('analyses/figures/v0.2')
 CACHE = Path('data/stft_validation/v0.2')
 
 
-def score_shard(index):
+def score_shard(index: int) -> Iterator[dict[str, object]]:
     import torch
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
     from sklearn.preprocessing import StandardScaler
+
     from examples.eval_utils import preprocess_stft, subset_electrodes
-    from neuroprobe import BrainTreebankSubject, generate_splits_cross_session, generate_splits_within_session
+    from neuroprobe import (
+        BrainTreebankSubject,
+        generate_splits_cross_session,
+        generate_splits_within_session,
+    )
 
     segment_idx, recording = divmod(index, len(TARGETS))
     segment = SEGMENTS[segment_idx]
     subject_id, trial = RECORDINGS[recording]
     subject = BrainTreebankSubject(subject_id, cache=True, allow_corrupted=False, dtype=torch.float32)
     subset_electrodes(subject, lite=True)
-    for split, generate, overlaps, cuts in [
+    settings: list[tuple[str, Callable[..., list[Fold]], list[float], list[int]]] = [
         ('CrossSession', generate_splits_cross_session, OVERLAPS, [150]),
         ('WithinSession', generate_splits_within_session, [.75], CUTOFFS),
-    ]:
+    ]
+    for split, generate, overlaps, cuts in settings:
         # With one Lite donor, train and validation share the same recording.
         plans = {}
         sources = set()
@@ -52,7 +71,7 @@ def score_shard(index):
                              end_neural_data_after_word_onset=2048)
             for idx, fold in enumerate(folds):
                 for part in ('train', 'val'):
-                    subset = fold[part + '_dataset']
+                    subset = cast("WindowSubset", fold["train_dataset"] if part == "train" else fold["val_dataset"])
                     sources.add(subset.dataset.trial_id)
                     windows, labels = zip(*subset)
                     plans[task, idx, part] = np.asarray(windows)[:, 0], np.asarray(labels)
@@ -73,7 +92,7 @@ def score_shard(index):
                     bank = np.empty((len(starts), *features.shape[1:]), dtype=np.float32)
                 bank[j:j + len(features)] = features
 
-            def rows(x, n):
+            def rows(bank: np.ndarray, x: np.ndarray, n: int | np.integer) -> np.ndarray:
                 return bank[np.searchsorted(starts, x), ..., :n].reshape(len(x), -1)
 
             for (task, idx, part), (train, y) in plans.items():
@@ -86,8 +105,8 @@ def score_shard(index):
                     n = np.count_nonzero(np.fft.rfftfreq(segment, 1 / 2048) <= cutoff)
                     scaler = StandardScaler(copy=False)
                     model = LogisticRegression(random_state=42, max_iter=10000, tol=1e-3)
-                    model.fit(scaler.fit_transform(rows(train, n)), y)
-                    pred = model.predict_proba(scaler.transform(rows(val, n)))[:, 1]
+                    model.fit(scaler.fit_transform(rows(bank, train, n)), y)
+                    pred = model.predict_proba(scaler.transform(rows(bank, val, n)))[:, 1]
                     yield dict(split=split, nperseg=segment, overlap=overlap, max_hz=cutoff,
                                target=TARGETS[recording], task=task, fold=idx,
                                val_roc_auc=roc_auc_score(truth, pred))
@@ -96,7 +115,7 @@ def score_shard(index):
         subject.clear_neural_data_cache()
 
 
-def render(data):
+def render(data: pd.DataFrame) -> None:
     import matplotlib.font_manager as fm
     import matplotlib.pyplot as plt
     import seaborn as sns

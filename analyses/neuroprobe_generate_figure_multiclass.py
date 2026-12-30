@@ -1,14 +1,19 @@
+from __future__ import annotations
+
+### PARSE ARGUMENTS ###
+import argparse
+import json
+import math
+import os
+from typing import Any, Dict, List
+
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
-import json
-import os
-import math
+from matplotlib.artist import Artist
+
 import neuroprobe.config as neuroprobe_config
 
-### PARSE ARGUMENTS ###
-
-import argparse
 parser = argparse.ArgumentParser(description='Create performance figure for BTBench evaluation')
 parser.add_argument('--split_type', type=str, default='CrossSession', 
                     help='Split type to use (WithinSession or CrossSession or CrossSubject)')
@@ -31,7 +36,7 @@ n_fig_legend_cols = 1
 
 # assert split_type == 'SS_DM', 'Split type must be SS_DM'
 
-models = [
+models: List[Dict[str, Any]] = [
     {
         'name': 'Linear (raw voltage)',
         'short_name': 'Linear (voltage)',
@@ -111,13 +116,13 @@ for model in models:
 # Define all tasks including Overall
 all_tasks = ['Overall'] + list(task_name_mapping.keys())
 
-performance_data = {}
+performance_data: Dict[str, Dict[str, Any]] = {}
 for task in all_tasks:
     performance_data[task] = {}
     for model in models:
         performance_data[task][model['name']] = {}
 
-def parse_results_default(model):
+def parse_results_default(model: Dict[str, Any]) -> None:
     for task in task_name_mapping.keys():
         subject_trial_means = []
         for subject_id, trial_id in subject_trials:
@@ -180,6 +185,7 @@ for model in models:
 
 # Add Arial font
 import matplotlib.font_manager as fm
+
 font_path = 'analyses/font_arial.ttf'
 fm.fontManager.addfont(font_path)
 plt.rcParams['font.family'] = 'Arial'
@@ -249,7 +255,7 @@ legend_ax = fig.add_subplot(gs[0, first_ax_n_cols:])
 legend_ax.axis('off')  # Hide the axis
 
 # Create proxy artists for the legend
-handles = [plt.Rectangle((0,0),1,1, color=model['color']) for model in models]
+handles: List[Artist] = [plt.Rectangle((0,0),1,1, color=model['color']) for model in models]
 chance_line = plt.Line2D([0], [0], color='black', linestyle='--', alpha=0.5)
 handles.append(chance_line)
 
@@ -264,9 +270,9 @@ plot_idx = 0
 
 for task, chance_level in task_name_mapping.items():
     # Calculate row and column for current task (starting after overall axis and margin)
-    row = plot_idx // n_cols + 2  # Start from row 2 (0=overall, 1=margin, 2+=tasks)
+    plot_row = plot_idx // n_cols + 2  # Start from row 2 (0=overall, 1=margin, 2+=tasks)
     col = plot_idx % n_cols
-    ax = fig.add_subplot(gs[row, col])
+    ax = fig.add_subplot(gs[plot_row, col])
     
     # Plot bars for each model
     x = np.arange(len(models))

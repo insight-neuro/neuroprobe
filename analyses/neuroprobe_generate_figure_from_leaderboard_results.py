@@ -1,14 +1,18 @@
+from __future__ import annotations
+
+### PARSE ARGUMENTS ###
+import argparse
+import glob
+import json
+import math
+import os
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
+
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
-import json
-import os
-import math
-import glob
+from matplotlib.artist import Artist
 
-### PARSE ARGUMENTS ###
-
-import argparse
 parser = argparse.ArgumentParser(description='Create performance figure for Neuroprobe leaderboard submissions')
 parser.add_argument('--split_type', type=str, default='CrossSession',
                     help='Split type to use (WithinSession or CrossSession or CrossSubject)')
@@ -19,7 +23,10 @@ parser.add_argument('--output_dir', type=str, default=None,
 parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper model set and layout')
 args = parser.parse_args()
 if args.paper_v02:
-    from leaderboard_v02 import paper_models, plot_tasks
+    if TYPE_CHECKING:
+        from analyses.leaderboard_v02 import paper_models, plot_tasks
+    else:
+        from leaderboard_v02 import paper_models, plot_tasks
     plt.rcParams['pdf.fonttype'] = 42
 split_type = args.split_type
 leaderboard_dir = args.leaderboard_dir or ('leaderboard/v0.2' if args.paper_v02 else 'leaderboard/v0.1')
@@ -78,12 +85,12 @@ model_display_name_aliases = {
     'GLIS-GNN (ST-GCN, Functional Graph)': 'GNN (ST-GCN)',
 }
 
-def get_display_name(model_name):
+def get_display_name(model_name: str) -> str:
     return model_display_name_aliases.get(model_name, model_name)
 
 ### DISCOVER MODELS FROM LEADERBOARD ###
 
-def discover_models(leaderboard_dir, split_folder):
+def discover_models(leaderboard_dir: str, split_folder: str) -> List[Dict[str, Any]]:
     """Return list of model dicts for every leaderboard submission that has
     a `<split_folder>` directory. Each dict carries the canonical
     `model_name` from metadata.json plus the path to the split's results."""
@@ -127,9 +134,9 @@ print(f'Found {len(models)} leaderboard submissions for split {split_type} ({spl
 
 all_tasks = ['Overall'] + list(task_name_mapping.keys())
 
-performance_data = {task: {model['name']: {} for model in models} for task in all_tasks}
+performance_data: Dict[str, Dict[str, Any]] = {task: {model['name']: {} for model in models} for task in all_tasks}
 
-def _extract_population_block(subject_trial_entry):
+def _extract_population_block(subject_trial_entry: Dict[str, Any]) -> Dict[str, Any]:
     """Pick the population sub-block — prefer 'one_second_after_onset',
     fall back to 'whole_window' (used by some BrainBERT submissions)."""
     population = subject_trial_entry['population']
@@ -140,7 +147,7 @@ def _extract_population_block(subject_trial_entry):
     # As a last resort, take the first key.
     return next(iter(population.values()))
 
-def parse_results_leaderboard(model):
+def parse_results_leaderboard(model: Dict[str, Any]) -> None:
     for task in task_name_mapping.keys():
         filename = os.path.join(model['eval_results_path'], f'population_{task}.json')
         if not os.path.exists(filename):
@@ -206,7 +213,7 @@ for model in models:
 ### SORT MODELS BY OVERALL PERFORMANCE (DESCENDING) ###
 
 # Models without any overall mean (all NaN) sink to the bottom.
-def _sort_key(model):
+def _sort_key(model: Dict[str, Any]) -> Tuple[int, float]:
     mean = performance_data['Overall'][model['name']].get('mean')
     if mean is None or (isinstance(mean, float) and np.isnan(mean)):
         return (1, 0.0)
@@ -227,6 +234,7 @@ if upper_error_bars:
 ### PREPARING FOR PLOTTING ###
 
 import matplotlib.font_manager as fm
+
 font_path = 'analyses/font_arial.ttf'
 if os.path.exists(font_path):
     fm.fontManager.addfont(font_path)
@@ -289,7 +297,7 @@ else:
     # Legend panel
     legend_ax = fig.add_subplot(gs[0, first_ax_n_cols:])
     legend_ax.axis('off')
-    handles = [plt.Rectangle((0, 0), 1, 1, color=model['color']) for model in models]
+    handles: List[Artist] = [plt.Rectangle((0, 0), 1, 1, color=model['color']) for model in models]
     chance_line = plt.Line2D([0], [0], color='black', linestyle='--', alpha=0.5)
     handles.append(chance_line)
     legend = legend_ax.legend(handles, [get_display_name(model['name']) for model in models] + ["Chance"],
@@ -304,9 +312,9 @@ else:
     # Per-task panels
     plot_idx = 0
     for task in task_name_mapping:
-        row = plot_idx // n_cols + 2
+        plot_row = plot_idx // n_cols + 2
         col = plot_idx % n_cols
-        ax = fig.add_subplot(gs[row, col])
+        ax = fig.add_subplot(gs[plot_row, col])
 
         for model in models:
             perf = performance_data[task][model['name']]
@@ -361,14 +369,14 @@ task_display_mapping.update(task_name_mapping)
 
 n_chunks = math.ceil(len(all_tasks) / 4)
 
-def _fmt(perf):
+def _fmt(perf: Optional[Mapping[str, float]]) -> str:
     if perf is None or np.isnan(perf.get('mean', np.nan)):
         return "--"
     sem = perf.get('sem', np.nan)
     sem_str = f"{sem:.3f}" if not np.isnan(sem) else "--"
     return f"{perf['mean']:.3f} $\\pm$ {sem_str}"
 
-def _latex_escape(s):
+def _latex_escape(s: str) -> str:
     # Backslash must be replaced first so subsequent replacements aren't double-escaped.
     replacements = [
         ('\\', r'\textbackslash{}'),

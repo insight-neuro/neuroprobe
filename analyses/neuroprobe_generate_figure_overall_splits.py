@@ -1,8 +1,13 @@
+from __future__ import annotations
+
+import json
+import os
+from typing import Any, Dict, List
+
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
-import json
-import os
+from matplotlib.artist import Artist
 
 ### LOAD DATA FROM ALL SPLIT TYPES ###
 
@@ -22,7 +27,7 @@ for split_type in split_types:
 
 ### DEFINE MODELS ###
 
-models = [
+models: List[Dict[str, Any]] = [
     {
         'name': 'Linear (raw voltage)',
         'short_name': 'Linear (voltage)',
@@ -64,6 +69,7 @@ for model in models:
 
 # Add Arial font
 import matplotlib.font_manager as fm
+
 font_path = 'analyses/font_arial.ttf'
 if os.path.exists(font_path):
     fm.fontManager.addfont(font_path)
@@ -133,7 +139,7 @@ for split_idx, split_type in enumerate(split_types):
 
 # Create legend below the plots
 fig.subplots_adjust(bottom=0.25)
-handles = [plt.Rectangle((0,0),1,1, color=model['color']) for model in models]
+handles: List[Artist] = [plt.Rectangle((0,0),1,1, color=model['color']) for model in models]
 chance_line = plt.Line2D([0], [0], color='black', linestyle='--', alpha=0.5)
 handles.append(chance_line)
 

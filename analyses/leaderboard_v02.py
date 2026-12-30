@@ -4,12 +4,24 @@
 
 The outputs go to analyses/figures/v0.2, separate from the historical figures.
 """
-from pathlib import Path
+from __future__ import annotations
+
 import subprocess
 import sys
+from pathlib import Path
+from typing import (
+    Callable,
+    List,
+    Mapping,
+    Sequence,
+    Set,
+)
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.artist import Artist
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, Patch, Rectangle
 
@@ -32,7 +44,12 @@ COLORS = {
 }
 
 
-def plot_tasks(models, tasks, data, display_name):
+def plot_tasks(
+    models: Sequence[Mapping[str, str]],
+    tasks: Mapping[str, str],
+    data: Mapping[str, Mapping[str, Mapping[str, float]]],
+    display_name: Callable[[str], str],
+) -> Figure:
     """Give the task mean one of the fifteen panels and keep bar order fixed."""
     names = [m['name'] for m in models]
     colors = [COLORS[name] for name in names]
@@ -42,8 +59,8 @@ def plot_tasks(models, tasks, data, display_name):
     fig = plt.figure(figsize=(width / 72, height / 72))
     for i, (task, title) in enumerate(labels.items()):
         row, col = divmod(i, 5)
-        ax = fig.add_axes([(49 + (panel + 32) * col) / width, 1 - (36 + row * 176 + 137) / height,
-                           panel / width, 137 / height])
+        ax = fig.add_axes(((49 + (panel + 32) * col) / width, 1 - (36 + row * 176 + 137) / height,
+                           panel / width, 137 / height))
         stats = [data[task][name] for name in names]
         means = np.array([s['mean'] for s in stats])
         errors = np.array([s['sem'] for s in stats])
@@ -62,7 +79,7 @@ def plot_tasks(models, tasks, data, display_name):
         box = dict(facecolor='white', edgecolor='black', boxstyle='round,pad=0.38', linewidth=1.1)
         ax.set_title(title, fontsize=13.1, pad=10.5, bbox=box if i == 0 else None)
 
-    handles = [Patch(facecolor=c) for c in colors]
+    handles: List[Artist] = [Patch(facecolor=c) for c in colors]
     handles.append(Line2D([], [], color='black', linestyle='--', alpha=.53, lw=1.4))
     fig.text(.5, 1 - 546 / height, 'Model', fontsize=13.2, weight='bold', ha='center', va='top')
     fig.legend(handles, [display_name(name) for name in names] + ['Chance'],
@@ -80,7 +97,7 @@ MOVIE_B = [4, 7, 16, 31, 48, 45, 36, 25, 14, 7, 5, 10, 20, 35, 39, 31, 20, 10, 5
            14, 25, 36, 42, 38, 30, 20, 12, 6, 5, 11, 22, 37, 50, 45, 32, 20, 12, 7, 4]
 
 
-def split_diagram(fig, axes):
+def split_diagram(fig: Figure, axes: Sequence[Axes]) -> None:
     """Draw one train/test example over each chart, keeping the original plot area."""
     for ax in axes:
         ax.set_title('')
@@ -89,7 +106,7 @@ def split_diagram(fig, axes):
     bounds = fig.get_tightbbox()
     scale = bounds.width / 395
     top = axes[0].get_position().y1 + 7 * scale / h
-    header = fig.add_axes([bounds.x0 / w, top, bounds.width / w, 58.5 * scale / h],
+    header = fig.add_axes((bounds.x0 / w, top, bounds.width / w, 58.5 * scale / h),
                           xlim=(0, 395), ylim=(58.5, 0))
     header.axis('off')
     size = scale * 72
@@ -121,7 +138,7 @@ def split_diagram(fig, axes):
                     facecolor='#202833', edgecolor='none'))
 
 
-def paper_models(split):
+def paper_models(split: str) -> Set[str]:
     models = set(COLORS)
     if split != 'WithinSession':
         models.remove('DIVER-1_0.1s_tiny')  # Fine-tuned DIVER has no transfer results.
