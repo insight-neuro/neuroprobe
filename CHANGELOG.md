@@ -1,31 +1,17 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
-### Changed
-- Cross-session and cross-subject evaluation divide the target recording at
-  its midpoint. Complete windows must fit inside one half before balancing.
-  Donors keep a separate budget.
-- Within-session temporal folds use validation/test cuts at 30% and 70% of
-  recording time, with the training half fixed at 50%. Balancing and tier caps
-  still happen after assigning complete windows to blocks. Minimum-count
-  eligibility remains the responsibility of downstream evaluation.
-- Split metadata records recording bounds, neural window length and selection
-  counts. Downstream preparation owns its prepared-data release identity.
-- Example result directories include the package version and temporal settings.
-  Recompute scores for 0.2.0 and keep historical results separate.
-
-### Fixed
-- Convert filtered voltage to contiguous memory before creating a tensor.
-- Use trial 4 as the alternate Full donor for subject 6. Trial 2 is absent.
-- Track partial waveform cache offsets separately for each trial.
-- Respect the selected donor tier for trial and electrode selection, including
-  the 1,000-example Nano budget. Distinguish result paths by regime, tier,
-  label mode and model seed.
-- Preserve the entire selected single-electrode waveform and save multiple
-  tasks under the same output root.
-- Use validation windows for MLP early stopping. Score multiclass predictions
-  with macro one-vs-rest AUROC. Without validation, fit for the full budget.
+- Replaced Frame Brightness with Delta Frame Brightness. [#34](https://github.com/insight-neuro/neuroprobe/pull/34)
+- Split recordings into disjoint temporal blocks to prevent overlap between training, validation and test samples. [#35](https://github.com/insight-neuro/neuroprobe/pull/35)
+- Changed electrode selection in Lite and Nano to preserve anatomical coverage instead of selecting by linear decoding performance. [#36](https://github.com/insight-neuro/neuroprobe/pull/36)
+- Corrected stimulus timing in recordings 1/2, 2/4 and 10/1. [#37](https://github.com/insight-neuro/neuroprobe/pull/37)
+- Excluded samples that fall outside continuous movie playback. [#38](https://github.com/insight-neuro/neuroprobe/pull/38)
+- Removed the Local Optical Flow task, reducing the number of tasks from 15 to 14. [#39](https://github.com/insight-neuro/neuroprobe/pull/39)
+- Expanded the Lite cross-subject split to six recording pairs evaluated in both directions. [#40](https://github.com/insight-neuro/neuroprobe/pull/40)
+- Moved validation to the training recording for cross-session and cross-subject evaluation. [#41](https://github.com/insight-neuro/neuroprobe/pull/41)
+- Changed the default electrode coordinates from cortical to MNI152. [#42](https://github.com/insight-neuro/neuroprobe/pull/42)
+- Corrected the sampling rate for subject 9 to 1,024 Hz. [#43](https://github.com/insight-neuro/neuroprobe/pull/43)
 
 ## 0.1.8
 

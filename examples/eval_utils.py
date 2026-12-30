@@ -302,12 +302,23 @@ def preprocess_data(data, electrode_labels, preprocess, preprocess_parameters):
 def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, preprocess_parameters,
                           *, include_validation, electrode=None, regions=None):
     """Return training rows and held-out rows (test first, then optional validation)."""
-    def prepare(dataset, electrode_labels):
+    timing = fold.get("temporal_split", {"sampling_rate": neuroprobe_config.SAMPLING_RATE})
+    target_rate = int(timing["sampling_rate"])
+    source_rate = int(timing.get("sources", [timing])[0]["sampling_rate"])
+
+    def prepare(dataset, electrode_labels, rate):
+        # Slice at the native rate before resampling so filters never see adjacent bins.
+        model_rate = neuroprobe_config.SAMPLING_RATE
+        native_slice = sample_slice
+        if rate != model_rate:
+            native_slice = slice(sample_slice.start * rate // model_rate, sample_slice.stop * rate // model_rate)
         features, labels = [], []
         index = electrode_labels.index(electrode) if electrode is not None else None
         for signal, label in dataset:
             # Filter each eligible window independently, never a joined time series.
-            window = signal[:, sample_slice].unsqueeze(0)
+            window = signal[:, native_slice].unsqueeze(0)
+            if rate != model_rate:
+                window = downsample(window, fs=rate, downsample_rate=model_rate)
             x = preprocess_data(window, electrode_labels, preprocess_parameters["type"], preprocess_parameters)
             if index is not None:
                 x = x[:, index]
@@ -319,7 +330,7 @@ def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, prepr
         heldout = fold["test_dataset"]
         if include_validation:
             heldout = torch.utils.data.ConcatDataset([heldout, fold["val_dataset"]])
-        return prepare(fold["train_dataset"], train_labels) + prepare(heldout, target_labels)
+        return prepare(fold["train_dataset"], train_labels, source_rate) + prepare(heldout, target_labels, target_rate)
 
     # Across subjects, align validation with the source electrodes before
     # stacking held-out rows. Only training rows enter the scaler and PCA fits.
@@ -327,8 +338,8 @@ def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, prepr
     n_train = len(source)
     if include_validation:
         source = torch.utils.data.ConcatDataset([source, fold["val_dataset"]])
-    X, y = prepare(source, train_labels)
-    X_test, y_test = prepare(fold["test_dataset"], target_labels)
+    X, y = prepare(source, train_labels, source_rate)
+    X_test, y_test = prepare(fold["test_dataset"], target_labels, target_rate)
     X, X_test, _ = combine_regions(X, X_test, *regions)
     if include_validation:
         X_test = np.concatenate([X_test, X[n_train:]])

@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.ndimage import maximum_filter1d
 
-from neuroprobe.config import ROOT_DIR, SAMPLING_RATE, SAVE_SUBJECT_TRIAL_DF_DIR
+from neuroprobe.config import ROOT_DIR, SAMPLING_RATE, SAVE_SUBJECT_TRIAL_DF_DIR, get_sampling_rate
 from .process_subject_trials import obtain_nonverbal_df
 
 
@@ -60,6 +60,12 @@ def corrected_bounds(subject, trial, words):
     events = pd.read_csv(path)
     if (subject, trial) == (2, 4):
         return correct_dc4(events, words)
+    if (subject, trial) == (9, 0):
+        triggers = events[events.type == "trigger"]
+        movie = triggers.movie_time.to_numpy()
+        time = words[["start", "end"]].to_numpy()
+        i = np.searchsorted(movie, time)
+        return triggers["index"].to_numpy()[i] + np.rint((time - movie[i]) * get_sampling_rate(subject, trial)).astype(int)
     samples = events.loc[events.type == "trigger", "index"].to_numpy()
     runs = np.split(samples, np.flatnonzero(np.diff(samples) > SAMPLING_RATE) + 1)
     # The final seven pulses on 10/1 follow all words and cannot establish phase.
@@ -82,7 +88,7 @@ def corrected_bounds(subject, trial, words):
 if __name__ == "__main__":
     folder = Path(SAVE_SUBJECT_TRIAL_DF_DIR)
     arrays = {}
-    for subject, trial in [*FIRST_PULSE, (2, 4)]:
+    for subject, trial in [*FIRST_PULSE, (2, 4), (9, 0)]:
         key = f"subject{subject}_trial{trial}"
         words = pd.read_csv(folder / f"{key}_words_df.csv")
         bounds = corrected_bounds(subject, trial, words)

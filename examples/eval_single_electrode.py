@@ -78,10 +78,11 @@ model_name = model_name_from_classifier_type(classifier_type)
 
 bins_start_before_word_onset_seconds = 0.5 if not only_1second else 0
 bins_end_after_word_onset_seconds = 1.5 if not only_1second else 1
+native_rate = neuroprobe_config.get_sampling_rate(subject_id, trial_id)
 split_options = dict(
     dtype=torch.float32, output_indices=False, output_dict=False,
-    start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
-    end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
+    start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * native_rate),
+    end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * native_rate),
     lite=lite, binary_tasks=binary_tasks,
     max_samples=3500,
 )

@@ -21,7 +21,12 @@ os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 # Do not change the settings below if you want the neuroprobe results to be compatible with others' evaluations!
 ##########################
 
-SAMPLING_RATE = 2048 # Sampling rate for the BrainTreebank data (do not change this)
+SAMPLING_RATE = 2048  # Reference rate for the example models
+
+def get_sampling_rate(subject_id, trial_id):
+    """Native samples per second in the Brain Treebank HDF5 recording."""
+    return 1024 if (subject_id, trial_id) == (9, 0) else SAMPLING_RATE
+
 
 # No need to change the settings below because you can change some of these values dynamically when defining the splits using the functions from neuroprobe_train_test_splits.py and the dataset from neuroprobe_datasets.py. For the standard evaluation on the Neuroprobe benchmark, you do not need to change these values.
 START_NEURAL_DATA_BEFORE_WORD_ONSET = 0 # in seconds. NOTE: for the 1-second evaluation on the leaderboard, this is overridden to 0.
