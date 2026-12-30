@@ -46,6 +46,8 @@ parser.add_argument('--lite', action='store_true', help='Whether to use the lite
 parser.add_argument('--electrodes', type=str, default='all', help='Electrode labels to evaluate on. If multiple, separate with commas.')
 parser.add_argument('--classifier_type', type=str, choices=['linear', 'cnn', 'transformer', 'mlp'], default='linear', help='Type of classifier to use for evaluation')
 parser.add_argument('--binary_tasks', type=lambda x: x.lower() == 'true', default=True, help='Whether to use binary classification for tasks that support it')
+parser.add_argument('--time-course', action='store_true',
+                    help='Figure 5: uncapped Full cross-session windows with validation and test AUROC')
 args = parser.parse_args()
 
 eval_names = args.eval_name.split(',') if ',' in args.eval_name else [args.eval_name]
@@ -74,6 +76,10 @@ preprocess_parameters = {
     }
 }
 
+if args.time_course and (lite or only_1second or not binary_tasks or splits_type != 'CrossSession'
+                         or classifier_type != 'linear' or preprocess_type != 'stft_abs'):
+    parser.error('--time-course requires Full binary CrossSession linear decoding with --preprocess.type stft_abs')
+
 model_name = model_name_from_classifier_type(classifier_type)
 
 bins_start_before_word_onset_seconds = 0.5 if not only_1second else 0
@@ -84,7 +90,7 @@ split_options = dict(
     start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * native_rate),
     end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * native_rate),
     lite=lite, binary_tasks=binary_tasks,
-    max_samples=3500,
+    max_samples=None if args.time_course else 3500,
 )
 
 bin_size_seconds = 0.25
@@ -99,10 +105,12 @@ if not only_1second:
 
         bin_starts.append(bin_start)
         bin_ends.append(bin_end)
-    bin_starts += [-bins_start_before_word_onset_seconds]
-    bin_ends += [bins_end_after_word_onset_seconds]
-bin_starts += [0]
-bin_ends += [1]
+    if not args.time_course:
+        bin_starts.append(-bins_start_before_word_onset_seconds)
+        bin_ends.append(bins_end_after_word_onset_seconds)
+if not args.time_course:
+    bin_starts.append(0)
+    bin_ends.append(1)
 
 # Set random seeds for reproducibility
 np.random.seed(seed)
@@ -129,6 +137,9 @@ for eval_name in eval_names:
     preprocess_suffix += temporal_result_suffix(
         args, bins_start_before_word_onset_seconds, bins_end_after_word_onset_seconds, tier
     )
+
+    if args.time_course:
+        preprocess_suffix += "_time_course"
 
     # Earlier untransformed single-electrode runs indexed a time point as a channel.
     if splits_type == "WithinSession" and "stft" not in preprocess_type:
@@ -167,7 +178,8 @@ for eval_name in eval_names:
             continue
             
         subject.clear_neural_data_cache()
-        # subject.set_electrode_subset([electrode_label])
+        if args.time_course:
+            subject.set_electrode_subset([electrode_label])
         subject.load_neural_data(trial_id)
         if verbose:
             log(f"Electrode {electrode_label} subject loaded", priority=0)
@@ -207,7 +219,7 @@ for eval_name in eval_names:
                 X_train, y_train, X_heldout, y_heldout = prepare_fold_examples(
                     fold, subject.electrode_labels, subject.electrode_labels,
                     slice(data_idx_from, data_idx_to), preprocess_parameters,
-                    include_validation=use_val, electrode=electrode_label,
+                    include_validation=use_val or args.time_course, electrode=electrode_label,
                 )
 
                 # Flatten the data after preprocessing
@@ -282,6 +294,9 @@ for eval_name in eval_names:
                     "test_accuracy": float(test_accuracy),
                     "test_roc_auc": float(test_roc)
                 }
+                if args.time_course:
+                    val_probs = clf.predict_proba(X_heldout[n_test:])[:, 1]
+                    fold_result["val_roc_auc"] = float(roc_auc_score(y_heldout[n_test:], val_probs))
                 if "temporal_split" in fold:
                     fold_result["fold_idx"] = fold_idx
                     fold_result["temporal_split"] = fold["temporal_split"]
