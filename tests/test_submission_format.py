@@ -17,6 +17,7 @@ from website.parse_leaderboard_results import SPLITS, check_version, find_submis
 # Read the Lite definitions without importing torch or loading any recordings.
 os.environ.setdefault("ROOT_DIR_BRAINTREEBANK", "/tmp")
 CONFIG = runpy.run_path(str(Path(__file__).resolve().parents[1] / "neuroprobe/config.py"))
+ARCHIVE = "v0.2-multiclass"
 RECORDINGS = {f"btbank{s}_{t}" for s, t in CONFIG["NEUROPROBE_LITE_SUBJECT_TRIALS"]}
 
 
@@ -38,7 +39,7 @@ class TestSubmissionFormat:
         if not leaderboard_dir.exists():
             pytest.skip("Leaderboard directory does not exist")
         
-        submission_dirs = find_submissions(leaderboard_dir, "v0.1") + find_submissions(leaderboard_dir, "v0.2")
+        submission_dirs = [d for v in ("v0.1", "v0.2", ARCHIVE) for d in find_submissions(leaderboard_dir, v)]
         if not submission_dirs:
             pytest.skip("No submissions found in leaderboard directory")
         
@@ -49,7 +50,7 @@ class TestSubmissionFormat:
         assert not (leaderboard_dir / "metadata.json").exists()
         for folder in leaderboard_dir.iterdir():
             if folder.is_dir():
-                assert folder.name in {"v0.1", "v0.2"}, folder
+                assert folder.name in {"v0.1", "v0.2", ARCHIVE}, folder
                 assert not (folder / "metadata.json").exists(), folder
 
     def test_submission_directory_naming_convention(self, submission_dirs):
@@ -113,7 +114,7 @@ class TestSubmissionFormat:
         
         for submission_dir in submission_dirs:
             existing_splits = {d.name for d in submission_dir.iterdir() if d.is_dir() and d.name in valid_splits}
-            if submission_dir.parent.name == "v0.2":
+            if submission_dir.parent.name in {"v0.2", ARCHIVE}:
                 assert {d.name for d in submission_dir.iterdir() if d.is_dir()} == existing_splits, submission_dir
             assert existing_splits, \
                 f"No valid split directories found in {submission_dir.name}. Expected at least one of: {valid_splits}"
@@ -124,7 +125,7 @@ class TestSubmissionFormat:
         
         for submission_dir in submission_dirs:
             version = submission_dir.parent.name
-            expected_tasks = {task[0] for task in task_columns(version)}
+            expected_tasks = {task[0] for task in task_columns("v0.2" if version == ARCHIVE else version)}
             split_dirs = [d for d in submission_dir.iterdir() if d.is_dir() and d.name in valid_splits]
             
             for split_dir in split_dirs:
@@ -175,12 +176,18 @@ class TestSubmissionFormat:
                         assert isinstance(data[field], expected_type), \
                             f"Field '{field}' has wrong type in {pop_file.name} in {submission_dir.name}/{split_dir.name}. Expected {expected_type}, got {type(data[field])}"
                     
+                    if submission_dir.parent.name == ARCHIVE:
+                        check_version(data, submission_dir)
+                        meta = json.loads((submission_dir / "metadata.json").read_text())
+                        for field in ("model_name", "author", "organization", "timestamp", "neuroprobe_version"):
+                            assert data[field] == meta[field], (pop_file, field)
+
                     # Check evaluation_results structure
                     eval_results = data['evaluation_results']
                     assert isinstance(eval_results, dict) and eval_results, \
                         f"evaluation_results must be a non-empty dict in {pop_file.name} in {submission_dir.name}/{split_dir.name}"
                     
-                    if submission_dir.parent.name == "v0.2":
+                    if submission_dir.parent.name in {"v0.2", ARCHIVE}:
                         assert set(eval_results) == RECORDINGS, f"Expected all Lite recordings in {pop_file}"
 
                     # Check each session result
@@ -199,7 +206,7 @@ class TestSubmissionFormat:
         assert isinstance(population_data, dict), \
             f"'population' must be a dict for {session_id} in {pop_file.name} in {submission_dir.name}/{split_dir.name}"
         
-        if submission_dir.parent.name == "v0.2":
+        if submission_dir.parent.name in {"v0.2", ARCHIVE}:
             window = population_data.get("one_second_after_onset", {})
             assert (window.get("time_bin_start"), window.get("time_bin_end")) == (0, 1), (pop_file, session_id)
             expected = CONFIG["NEUROPROBE_LITE_N_FOLDS"] if split_dir.name == "Within-Session" else 1
@@ -239,6 +246,9 @@ class TestSubmissionFormat:
             'test_roc_auc': (int, float)
         }
         
+        if submission_dir.parent.name == ARCHIVE:
+            required_fold_fields.update(test_accuracy=(int, float), val_accuracy=(int, float), val_roc_auc=(int, float))
+
         assert isinstance(fold, dict), \
             f"Fold {fold_idx} must be a dict for {session_id} in {pop_file.name} in {submission_dir.name}/{split_dir.name}"
         

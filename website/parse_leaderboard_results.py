@@ -57,6 +57,12 @@ def find_submissions(root, version):
 
 def check_version(metadata, directory):
     version = directory.parent.name
+    if version == "v0.2-multiclass":
+        if metadata.get("binary_tasks") is not False or metadata.get("metric") != "macro_ovr_auroc":
+            raise ValueError(f"{directory}: expected multiclass labels and macro one-vs-rest AUROC")
+        version = "v0.2"
+    elif metadata.get("binary_tasks") is False:
+        raise ValueError(f"{directory}: multiclass results belong in v0.2-multiclass")
     package = metadata.get("neuroprobe_version")
     if version == "v0.1" and package == "0.1.*":
         # Only entries published before package tracking can have an unknown patch.

@@ -18,6 +18,12 @@ In `metadata.json`, set `neuroprobe_version` to the exact package version from t
 
 Use the splits and Lite electrodes from the version you evaluated. For v0.1, follow the [v0.1.8 examples](https://github.com/insight-neuro/neuroprobe/tree/v0.1.8/examples). The examples below use v0.2. The v0.2 board accepts 0.2.x releases and compatible builds 0.2.0.dev11 through dev14. Use MNI coordinates and reuse older results only when the model inputs are unchanged.
 
+### Multiclass results
+
+Use `leaderboard/v0.2-multiclass/` for v0.2 runs with `binary_tasks=False`. This archive is separate from the binary rankings. Keep the same submission directory name, attribution and original date when rerunning an existing entry. Use the same 14 task files and recordings for each evaluated split. Tasks with only two labels stay binary.
+
+Set `"binary_tasks": false` and `"metric": "macro_ovr_auroc"` in both metadata and each task file. Report the unweighted mean of the per-class one-vs-rest AUROCs. Include `val_roc_auc`, `val_accuracy`, `test_roc_auc` and `test_accuracy` for each fold. Run `python -m pytest tests/test_submission_format.py` to check the archive.
+
 ## Train/Val/Test Splits
 
 To submit to the Neuroprobe leaderboard, you MUST use the exact train/val/test splits that are provided by the Neuroprobe package:
