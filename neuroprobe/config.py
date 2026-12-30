@@ -23,7 +23,7 @@ os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 
 SAMPLING_RATE = 2048  # Reference rate for the example models
 
-def get_sampling_rate(subject_id, trial_id):
+def get_sampling_rate(subject_id: int, trial_id: int) -> int:
     """Native samples per second in the Brain Treebank HDF5 recording."""
     return 1024 if (subject_id, trial_id) == (9, 0) else SAMPLING_RATE
 

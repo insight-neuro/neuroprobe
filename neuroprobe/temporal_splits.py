@@ -1,25 +1,40 @@
 """Shared recording-time folds; support exclusion precedes balancing and caps."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, TypedDict, cast
 from numbers import Integral, Real
 
 import numpy as np
 
+try:
+    from numpy.typing import ArrayLike, NDArray
+except ImportError:  # NumPy < 1.21
+    if not TYPE_CHECKING:
+        ArrayLike = Any
+        NDArray = np.ndarray
+
 from .config import NEUROPROBE_GLOBAL_RANDOM_SEED
 
 
+class FoldIndices(TypedDict):
+    indices: Dict[str, NDArray[np.intp]]
+    temporal_split: Dict[str, Any]
+
+
 def temporal_fold_indices(
-    start,
-    end,
-    labels,
+    start: ArrayLike,
+    end: ArrayLike,
+    labels: ArrayLike,
     *,
-    recording_n_samples,
-    sampling_rate,
-    n_classes,
-    max_samples=None,
-    target_only=False,
-    source_span=None,
-    label_bounds=None,
-):
+    recording_n_samples: int,
+    sampling_rate: float,
+    n_classes: int,
+    max_samples: Optional[int] = None,
+    target_only: bool = False,
+    source_span: Optional[Tuple[int, int]] = None,
+    label_bounds: Optional[Tuple[np.ndarray, np.ndarray]] = None,
+) -> List[FoldIndices]:
     """Select recording-time folds from full candidate windows expressed as raw sample indices.
 
     Within-session training uses the opposite half in each fold. Validation/test
@@ -33,21 +48,22 @@ def temporal_fold_indices(
     across blocks or silently dropping fold IDs. Blocks are adjacent and half-open.
     Optional label_bounds are per-candidate (start, end) arrays in recording samples.
     """
+    # numbers.Integral and Real use virtual subclasses that mypy cannot narrow.
     for name, value in (
         ("recording_n_samples", recording_n_samples),
         ("n_classes", n_classes),
     ):
-        if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
+        if isinstance(value, bool) or not isinstance(cast(object, value), Integral) or value <= 0:
             raise ValueError(f"{name} must be a positive integer")
     if max_samples is not None and (
         isinstance(max_samples, bool)
-        or not isinstance(max_samples, Integral)
+        or not isinstance(cast(object, max_samples), Integral)
         or max_samples < 1
     ):
         raise ValueError("max_samples must be a positive integer or None")
     if (
         isinstance(sampling_rate, bool)
-        or not isinstance(sampling_rate, Real)
+        or not isinstance(cast(object, sampling_rate), Real)
         or not np.isfinite(sampling_rate)
         or sampling_rate <= 0
     ):
@@ -73,6 +89,7 @@ def temporal_fold_indices(
     if not isinstance(target_only, bool):
         raise TypeError("target_only must be a bool")
     first, last = 0, recording_n_samples
+    layouts: Tuple[Tuple[List[float], Tuple[str, ...]], ...]
     if source_span is not None:
         if target_only:
             raise ValueError("A transfer source cannot also be the target")
@@ -87,11 +104,11 @@ def temporal_fold_indices(
             ([0, 0.3, 0.5, 1], ("val", "test", "train")),
             ([0, 0.5, 0.7, 1], ("train", "val", "test")),
         )
-    result = []
+    result: List[FoldIndices] = []
     for fold_idx, (fractions, order) in enumerate(layouts):
         edges = first + np.ceil(np.array(fractions) * (last - first)).astype(np.int64)
         blocks, indices, eligible_counts, counts = {}, {}, {}, {}
-        caps = dict.fromkeys(order)
+        caps: Dict[str, Optional[int]] = dict.fromkeys(order)
         if max_samples is not None:
             # Preserve historical twofold remainder allocation and split order.
             total = (int(max_samples) // n_classes) * n_classes
@@ -102,8 +119,9 @@ def temporal_fold_indices(
             else:
                 heldout = (total + 1) // 2 if fold_idx == 0 else total // 2
                 caps["train"] = total - heldout
-                caps["val"] = heldout // 2
-                caps["test"] = heldout - caps["val"]
+                validation = heldout // 2
+                caps["val"] = validation
+                caps["test"] = heldout - validation
         for position, split in enumerate(order):
             lo, hi = int(edges[position]), int(edges[position + 1])
             if hi <= lo:
