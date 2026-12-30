@@ -103,7 +103,7 @@ NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT = { # subject_id: trials in donor preferen
     3: [2, 1],
     4: [2, 1],
     5: [0],
-    6: [0, 4],  # Keep the original first donor. Trial 2 is absent, 4 is the longest alternative.
+    6: [0, 4],
     7: [1, 0],
     8: [0], 
     9: [0],
