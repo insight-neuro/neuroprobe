@@ -28,9 +28,12 @@ jobs:
       - name: Check package and benchmark tests
         run: |
           ruff check
-          mypy neuroprobe
+          mypy
           ruff format --check tests/test_benchmark.py
           python -m pytest tests
+          python -c "from examples import eval_population, eval_single_electrode"
+          python examples/eval_population.py --help
+          python examples/eval_single_electrode.py --help
       - name: Check the installed package outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
