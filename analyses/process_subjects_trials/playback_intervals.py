@@ -1,16 +1,23 @@
 """Rebuild with python -m analyses.process_subjects_trials.playback_intervals."""
+from __future__ import annotations
+
 import json
 from math import ceil, floor
 from pathlib import Path
+from typing import List, Tuple, cast
 
 import pandas as pd
 
-from neuroprobe.config import NEUROPROBE_FULL_SUBJECT_TRIALS, ROOT_DIR, SAVE_SUBJECT_TRIAL_DF_DIR
+from neuroprobe.config import (
+    NEUROPROBE_FULL_SUBJECT_TRIALS,
+    ROOT_DIR,
+    SAVE_SUBJECT_TRIAL_DF_DIR,
+)
 
 
-def playback_intervals(subject, trial):
+def playback_intervals(subject: int, trial: int) -> List[Tuple[int, int]]:
     """Half-open sample intervals of continuous playback, including restarts."""
-    path = Path(ROOT_DIR) / "subject_timings" / f"sub_{subject}_trial{trial:03d}_timings.csv"
+    path = Path(cast(str, ROOT_DIR)) / "subject_timings" / f"sub_{subject}_trial{trial:03d}_timings.csv"
     events = pd.read_csv(path, usecols=["type", "index"])
     intervals = []
     start = None

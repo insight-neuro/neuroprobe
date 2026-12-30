@@ -1,34 +1,54 @@
 # Part of the code is adapted from https://braintreebank.dev/, file "quickstart.ipynb"
-import os
+from __future__ import annotations
+
 import json
-import pandas as pd
-import numpy as np
+import os
 
 # Add the parent directory to the path so that we can import the neuroprobe package
 import sys
-import os
+from pathlib import Path
+from typing import Optional, Union, cast
+
+import numpy as np
+import pandas as pd
+
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from neuroprobe.config import *
+from neuroprobe.config import (
+    END_NEURAL_DATA_AFTER_WORD_ONSET,
+    NEURAL_DATA_NONVERBAL_WINDOW_OVERLAP,
+    NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME,
+    NEUROPROBE_FULL_SUBJECT_TRIALS,
+    ROOT_DIR,
+    SAVE_SUBJECT_TRIAL_DF_DIR,
+    START_NEURAL_DATA_BEFORE_WORD_ONSET,
+    get_sampling_rate,
+)
 
-def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
+
+def obtain_aligned_words_df(
+    sub_id: int,
+    trial_id: int,
+    verbose: bool = True,
+    save_to_dir: Optional[Union[str, Path]] = None,
+) -> pd.DataFrame:
     rate = get_sampling_rate(sub_id, trial_id)
     # Data frames column IDs
     start_col, end_col = 'start', 'end'
     trig_time_col, trig_idx_col, est_idx_col, est_end_idx_col = 'movie_time', 'index', 'est_idx', 'est_end_idx'
 
     # Path to trigger times csv file
-    trigger_times_file = os.path.join(ROOT_DIR, f'subject_timings/sub_{sub_id}_trial{trial_id:03}_timings.csv')
+    trigger_times_file = os.path.join(cast(str, ROOT_DIR), f'subject_timings/sub_{sub_id}_trial{trial_id:03}_timings.csv')
     # Path format to trial metadata json file
-    metadata_file = os.path.join(ROOT_DIR, f'subject_metadata/sub_{sub_id}_trial{trial_id:03}_metadata.json')
+    metadata_file = os.path.join(cast(str, ROOT_DIR), f'subject_metadata/sub_{sub_id}_trial{trial_id:03}_metadata.json')
     with open(metadata_file, 'r') as f:
         meta_dict = json.load(f)
         title = meta_dict['title']
         movie_id = meta_dict['filename']
     # # Path to transcript csv file
-    transcript_file_format = os.path.join(ROOT_DIR, f'transcripts/{movie_id}/features.csv')
+    transcript_file_format = os.path.join(cast(str, ROOT_DIR), f'transcripts/{movie_id}/features.csv')
     # Path format to electrode labels file -- mapping each ID to an subject specific label
-    electrode_labels_file = os.path.join(ROOT_DIR, f'electrode_labels/sub_{sub_id}/electrode_labels.json')
+    electrode_labels_file = os.path.join(cast(str, ROOT_DIR), f'electrode_labels/sub_{sub_id}/electrode_labels.json')
 
     if verbose: print(f"Working with movie {title} ({movie_id})")
 
@@ -103,7 +123,7 @@ def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
     words_df = words_df.reset_index(drop=True)
 
     # Vectorized sample index estimation
-    def add_estimated_sample_index_vectorized(w_df, t_df):
+    def add_estimated_sample_index_vectorized(w_df: pd.DataFrame, t_df: pd.DataFrame) -> pd.DataFrame:
         last_t = t_df[trig_time_col].iloc[-1]
         last_t_idx = t_df[trig_idx_col].idxmax()
         w_df = w_df[w_df[start_col] < last_t].copy()
@@ -147,7 +167,13 @@ def obtain_aligned_words_df(sub_id, trial_id, verbose=True, save_to_dir=None):
     return words_df
 
 
-def obtain_nonverbal_df(sub_id, trial_id, words_df, verbose=True, save_to_dir=None):
+def obtain_nonverbal_df(
+    sub_id: int,
+    trial_id: int,
+    words_df: pd.DataFrame,
+    verbose: bool = True,
+    save_to_dir: Optional[Union[str, Path]] = None,
+) -> pd.DataFrame:
     rate = get_sampling_rate(sub_id, trial_id)
     # Data frames column IDs
     start_col, end_col, lbl_col = 'start', 'end', 'pos'
@@ -156,7 +182,7 @@ def obtain_nonverbal_df(sub_id, trial_id, words_df, verbose=True, save_to_dir=No
 
     window_length = int((START_NEURAL_DATA_BEFORE_WORD_ONSET + END_NEURAL_DATA_AFTER_WORD_ONSET) * rate)
 
-    trigger_times_file = os.path.join(ROOT_DIR, f'subject_timings/sub_{sub_id}_trial{trial_id:03}_timings.csv')
+    trigger_times_file = os.path.join(cast(str, ROOT_DIR), f'subject_timings/sub_{sub_id}_trial{trial_id:03}_timings.csv')
     trigs_df = pd.read_csv(trigger_times_file)
     total_samples = trigs_df.loc[len(trigs_df) - 1, trig_idx_col]
 

@@ -90,19 +90,19 @@ packages = ["neuroprobe"]
 neuroprobe = ["py.typed"]
 
 [tool.ruff]
-include = ["neuroprobe/*.py", "examples/eval_*.py", "tests/test_benchmark.py"]
+include = ["neuroprobe/*.py", "examples/*.py", "analyses/**/*.py", "tests/test_benchmark.py"]
 
 [tool.ruff.lint]
 # Start with syntax, undefined names and control flow in the existing package.
 select = ["E9", "F63", "F7", "F82", "F403", "F405"]
 
 [tool.mypy]
-files = ["neuroprobe", "examples/eval_*.py"]
+files = ["neuroprobe", "examples/*.py", "analyses/**/*.py"]
 explicit_package_bases = true
 disallow_untyped_defs = true
 warn_unused_ignores = true
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["pandas.*", "h5py.*", "sklearn.*", "scipy.*", "psutil.*"]
+module = ["pandas.*", "h5py.*", "sklearn.*", "scipy.*", "psutil.*", "seaborn.*", "nilearn.*", "dotenv.*"]
 ignore_missing_imports = true
