@@ -109,12 +109,6 @@ echo "Running eval for eval $EVAL_NAME, subject $SUBJECT, trial $TRIAL, preproce
 echo "Save dir: $save_dir"
 echo "Split type: $SPLITS_TYPE"
 
-# Check if we're trying to evaluate subject 2 with DS_DM split (which is invalid)
-if [[ "$SPLITS_TYPE" == "DS_DM" && "$SUBJECT" == "2" ]]; then
-    echo "Cannot evaluate the cross subject split on subject 2; exiting"
-    exit 0
-fi
-
 
 # Add the -u flag to Python to force unbuffered output
 python -u examples/eval_population.py \

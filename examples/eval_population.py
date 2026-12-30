@@ -181,7 +181,9 @@ for eval_name in eval_names:
         train_subject = subject
     elif splits_type == "CrossSubject":
         if verbose: log("Loading the training subject...", priority=0)
-        train_subject_id = neuroprobe_config.DS_DM_TRAIN_SUBJECT_ID
+        train_subject_id, _ = neuroprobe_train_test_splits.get_cross_subject_donor(
+            subject_id, trial_id, lite=lite, nano=nano
+        )
         train_subject = BrainTreebankSubject(train_subject_id, allow_corrupted=False, cache=True, dtype=torch.float32)
         subset_electrodes(train_subject, lite=lite, nano=nano)
         all_subjects = {

@@ -100,8 +100,6 @@ task_name_mapping = {
 }
 
 subject_trials = neuroprobe_config.NEUROPROBE_LITE_SUBJECT_TRIALS
-if split_type == 'CrossSubject':
-    subject_trials = [(s, t) for s, t in subject_trials if s != neuroprobe_config.DS_DM_TRAIN_SUBJECT_ID]
 
 ### DEFINE RESULT PARSING FUNCTIONS ###
 

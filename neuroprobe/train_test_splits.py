@@ -7,10 +7,23 @@ from .config import *
 from .temporal_splits import temporal_fold_indices
 
 
+def get_cross_subject_donor(test_subject_id, test_trial_id, *, lite=True, nano=False):
+    """Return the default training recording for a cross-subject target."""
+    if lite and not nano:
+        target = (test_subject_id, test_trial_id)
+        for a, b in NEUROPROBE_LITE_CROSS_SUBJECT_PAIRS:
+            if target in (a, b):
+                return b if target == a else a
+        raise ValueError(f"No Lite cross-subject pair for {target}")
+    if test_subject_id == DS_DM_TRAIN_SUBJECT_ID:
+        raise ValueError("Cross-subject evaluation requires a different donor subject")
+    return DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID
+
+
 def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, eval_name, dtype=torch.float32,
                           lite=True, nano=False,
 
-                          include_all_train_subjects=False, # if True, include all other subjects for training (defaults to False). If False, only include subject 2 trial 4
+                          include_all_train_subjects=False,
 
                           # Dataset parameters
                           binary_tasks=True,
@@ -21,7 +34,8 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
                           max_samples=None):
     """Generate train/test splits for Cross-Subject evaluation.
 
-    Use subject 2 trial 4 by default. With include_all_train_subjects,
+    Lite uses a fixed pair of recordings from different people and movies.
+    Nano and Full use subject 2 trial 4. With include_all_train_subjects,
     return one evaluation per other Lite (or Nano) recording, filtering only by subject.
     Each donor keeps its original training budget. The target recording is
     divided at its midpoint before balancing validation and test separately.
@@ -52,9 +66,7 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
         trials = NEUROPROBE_NANO_SUBJECT_TRIALS if nano else NEUROPROBE_LITE_SUBJECT_TRIALS
         train_subject_trials = [(subject, trial) for subject, trial in trials if subject != test_subject_id]
     else:
-        train_subject_trials = [(DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID)]
-        if test_subject_id == DS_DM_TRAIN_SUBJECT_ID:
-            raise ValueError("Cross-subject evaluation requires a different donor subject")
+        train_subject_trials = [get_cross_subject_donor(test_subject_id, test_trial_id, lite=lite, nano=nano)]
 
     options = dict(
         dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,

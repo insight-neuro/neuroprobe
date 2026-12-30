@@ -96,12 +96,6 @@ run_task() {
     echo "Save dir: $save_dir"
     echo "Split type: $SPLITS_TYPE"
     
-    # Check if we're trying to evaluate subject 2 with DS_DM split (which is invalid)
-    if [[ "$SPLITS_TYPE" == "DS_DM" && "$SUBJECT" == "2" ]]; then
-        echo "Cannot evaluate the cross subject split on subject 2; exiting"
-        return 0
-    fi
-    
     # Add the -u flag to Python to force unbuffered output
     # Set thread limits for this process (use 2 threads per task)
     # SLURM's cgroup will handle CPU isolation
