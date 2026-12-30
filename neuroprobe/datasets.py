@@ -13,7 +13,6 @@ single_float_variables_name_remapping = {
     "volume": "rms", #"rms",
     "delta_frame_brightness": "delta_frame_brightness",
     "global_flow": "max_global_magnitude",
-    "local_flow": "max_vector_magnitude",
     "delta_volume": "delta_rms",
     "gpt2_surprisal": "gpt2_surprisal",
     "word_length": "word_length"
@@ -57,7 +56,7 @@ class BrainTreebankSubjectTrialBenchmarkDataset(Dataset):
             dtype (torch.dtype): the data type of the returned data
             eval_name (str): the name of the variable to evaluate on
                 Options for eval_name (from the Neuroprobe paper):
-                    delta_frame_brightness, global_flow, local_flow, face_num, volume, pitch, delta_volume,
+                    delta_frame_brightness, global_flow, face_num, volume, pitch, delta_volume,
                     speech, onset, gpt2_surprisal, word_length, word_gap, word_index, word_head_pos, word_part_speech
             lite (bool, optional): if True, the eval is Neuroprobe (the default), otherwise it is Neuroprobe-Full
             nano (bool, optional): if True, the eval is Neuroprobe-Nano, otherwise it is Neuroprobe-Lite (if lite is True - this is the default)
