@@ -26,7 +26,7 @@ function color(relative, overall = false) {
 }
 
 function shadeSplit(body) {
-    const rows = [...body.querySelectorAll('tr.data')];
+    const rows = [...body.querySelectorAll('tr.data:not(.reference)')];
     const columns = rows.map(row => [...row.querySelectorAll('.total, .heat')]);
     if (!rows.length) return;
 
@@ -81,6 +81,8 @@ function sortRows() {
         return {row, value: numeric ? Number(text) : text};
     });
     values.sort((a, b) => {
+        const reference = Number(a.row.classList.contains('reference')) - Number(b.row.classList.contains('reference'));
+        if (reference) return reference;
         // Keep unreported scores last, regardless of sort direction.
         const missing = Number(Number.isNaN(a.value)) - Number(Number.isNaN(b.value));
         if (missing) return missing;

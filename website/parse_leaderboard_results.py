@@ -230,8 +230,8 @@ class LeaderboardParser:
                 submission_copy['overall_auroc'] = overall_auroc
                 valid_submissions.append(submission_copy)
         
-        # Sort by overall AUROC (descending)
-        valid_submissions.sort(key=lambda x: x['overall_auroc'], reverse=True)
+        # Keep historical references outside the ranking, even when their score is higher.
+        valid_submissions.sort(key=lambda x: (x['metadata'].get('ranked') is False, -x['overall_auroc']))
         
         return valid_submissions
 
@@ -243,14 +243,17 @@ class LeaderboardParser:
                 date = datetime.fromtimestamp(meta["timestamp"], timezone.utc).date().isoformat()
             except (OSError, OverflowError, ValueError):
                 date = "Unknown"
-            badge = str(rank)
-            if rank <= 3:
+            reference = meta.get("ranked") is False
+            badge = "—" if reference else str(rank)
+            if not reference and rank <= 3:
                 medal = ("gold", "silver", "bronze")[rank - 1]
                 badge = f'<span class="rank-badge {medal}">{rank}</span>'
             model = escape(meta["model_name"]).replace("_", "_<wbr>")
             package = meta.get("neuroprobe_version")
             tooltip = f' title="Neuroprobe {escape(package)}"' if package != "0.1.*" else ""
-            yield '<tr class="data">'
+            if reference:
+                model += ' <span class="org">Unranked · ' + escape(meta["reference_reason"]) + '</span>'
+            yield '<tr class="data reference">' if reference else '<tr class="data">'
             yield f'    <td class="rank">{badge}</td>'
             yield f'    <td class="model"{tooltip}>{model}</td>'
             yield f'    <td class="author">{author_cell(meta)}</td>'

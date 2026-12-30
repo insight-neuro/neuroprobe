@@ -129,3 +129,16 @@ def test_rerun_preserves_original_credit():
     assert author_cell(dict(meta, neuroprobe_rerun=True)) == original.replace(
         "Lab</a>", 'Lab</a> <span class="rerun">(Neuroprobe re-run)</span>'
     )
+
+
+def test_reference_is_outside_ranking(tmp_path):
+    for name, score in (("reference", .9), ("eligible", .7)):
+        add_model(tmp_path, name, "Within-Session", score, version="0.2.0.dev14")
+    path = tmp_path / "v0.2/reference/metadata.json"
+    path.write_text(json.dumps(dict(json.loads(path.read_text()), ranked=False,
+                                    reference_reason="Possible pretraining overlap")))
+    parser = LeaderboardParser(tmp_path)
+    rows = "".join(parser.rows(parser.load_all_submissions("v0.2"), "Within-Session", "v0.2"))
+    assert rows.index("eligible") < rows.index("Unranked")
+    assert rows.count("rank-badge") == 1
+    assert 'class="rank">—' in rows and "Possible pretraining overlap" in rows
