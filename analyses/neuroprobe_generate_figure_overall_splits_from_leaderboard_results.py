@@ -22,9 +22,9 @@ parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper
 args = parser.parse_args()
 if args.paper_v02:
     if TYPE_CHECKING:
-        from analyses.leaderboard_v02 import COLORS, paper_models, split_diagram
+        from analyses.leaderboard_v02 import GLOBAL_Z, COLORS, paper_models, split_diagram
     else:
-        from leaderboard_v02 import COLORS, paper_models, split_diagram
+        from leaderboard_v02 import GLOBAL_Z, COLORS, paper_models, split_diagram
     plt.rcParams['pdf.fonttype'] = 42
 default_dir = 'analyses/figures/v0.2' if args.paper_v02 else 'analyses/figures'
 input_dir = args.input_dir or default_dir
@@ -65,6 +65,8 @@ model_display_name_aliases = {
 }
 
 def get_display_name(model_name: str) -> str:
+    if args.paper_v02 and model_name == GLOBAL_Z:
+        return 'Population Transformer (global z-scoring, unranked)'
     return model_display_name_aliases.get(model_name, model_name)
 
 ### COLLECT MODELS (UNION ACROSS SPLITS) ###
@@ -79,6 +81,8 @@ for split_type in split_types:
 def _model_overall_score(name: str) -> Tuple[int, float]:
     """WithinSession Overall AUROC. Used to sort models so the best performers
     appear first. Models with no usable data sink to the bottom."""
+    if args.paper_v02 and name == GLOBAL_Z:
+        return (2, 0.0)
     perf = all_data['WithinSession'].get('Overall', {}).get(name)
     if not perf:
         return (1, 0.0)
@@ -220,7 +224,8 @@ for split_type in split_types:
         mean = perf.get('mean')
         if mean is None or (isinstance(mean, float) and np.isnan(mean)):
             continue
-        candidates.append((model['name'], mean))
+        if not args.paper_v02 or model['name'] != GLOBAL_Z:
+            candidates.append((model['name'], mean))
     if candidates:
         best_by_split[split_type] = max(candidates, key=lambda kv: kv[1])[0]
 

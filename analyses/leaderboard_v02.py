@@ -27,7 +27,9 @@ from matplotlib.patches import FancyBboxPatch, Patch, Rectangle
 
 # The paper compares a fixed set of reruns. The six-band Ridge rerun is an
 # independent implementation whose equivalence to the submission is unverified.
+GLOBAL_Z = "Population Transformer (global z-scoring)"
 COLORS = {
+    GLOBAL_Z: "#77502B",
     "MAPA+DIVER-1 ensemble": "#433057",
     "MAPA": "#F6AF38",
     "DIVER-1_0.1s_tiny_frozen": "#3089CD",
@@ -54,7 +56,7 @@ def plot_tasks(
     names = [m['name'] for m in models]
     colors = [COLORS[name] for name in names]
     labels = {'Overall': 'Task Mean', **tasks}
-    width, height = 842.4, 704  # points
+    width, height = 842.4, 726  # points
     panel = (width - 49 - 5 - 4 * 32) / 5
     fig = plt.figure(figsize=(width / 72, height / 72))
     for i, (task, title) in enumerate(labels.items()):
