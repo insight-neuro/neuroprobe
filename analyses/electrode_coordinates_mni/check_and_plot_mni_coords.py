@@ -28,7 +28,6 @@ from nilearn import plotting
 
 from neuroprobe.braintreebank_subject import BrainTreebankSubject
 
-
 SUBJECT_IDS = list(range(1, 11))
 OUT_PATH = Path(__file__).parent / 'glass_brain.png'
 
@@ -37,8 +36,8 @@ def main() -> None:
     if 'ROOT_DIR_BRAINTREEBANK' not in os.environ:
         sys.exit("Set ROOT_DIR_BRAINTREEBANK before running this script.")
 
-    all_coords = []
-    all_subject_ids = []
+    coord_blocks = []
+    subject_ids = []
 
     for sid in SUBJECT_IDS:
         subj = BrainTreebankSubject(
@@ -58,11 +57,11 @@ def main() -> None:
               f"y={coords[:,1].min().item():+6.1f}..{coords[:,1].max().item():+6.1f}  "
               f"z={coords[:,2].min().item():+6.1f}..{coords[:,2].max().item():+6.1f}")
 
-        all_coords.append(coords.numpy())
-        all_subject_ids.extend([sid] * len(coords))
+        coord_blocks.append(coords.numpy())
+        subject_ids.extend([sid] * len(coords))
 
-    all_coords = np.concatenate(all_coords, axis=0)
-    all_subject_ids = np.array(all_subject_ids, dtype=float)
+    all_coords = np.concatenate(coord_blocks, axis=0)
+    all_subject_ids = np.array(subject_ids, dtype=float)
     print(f"\nTotal: {len(all_coords)} electrodes across {len(SUBJECT_IDS)} subjects")
 
     display = plotting.plot_markers(

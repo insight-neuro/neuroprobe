@@ -1,14 +1,22 @@
 """Rebuild timing corrections with python -m analyses.process_subjects_trials.correct_timing."""
+from __future__ import annotations
+
 from pathlib import Path
+from typing import Any, cast
 
 import h5py
 import numpy as np
 import pandas as pd
 from scipy.ndimage import maximum_filter1d
 
-from neuroprobe.config import ROOT_DIR, SAMPLING_RATE, SAVE_SUBJECT_TRIAL_DF_DIR, get_sampling_rate
-from .process_subject_trials import obtain_nonverbal_df
+from neuroprobe.config import (
+    ROOT_DIR,
+    SAMPLING_RATE,
+    SAVE_SUBJECT_TRIAL_DF_DIR,
+    get_sampling_rate,
+)
 
+from .process_subject_trials import obtain_nonverbal_df
 
 # These files used elapsed recording time as movie time. Match each uninterrupted
 # pulse train to the 23.976 fps schedule. Values are zero-based pulse numbers at
@@ -16,9 +24,9 @@ from .process_subject_trials import obtain_nonverbal_df
 FIRST_PULSE = {(1, 2): [0, 245, 5456, 16359], (10, 1): [0, 176, 8762, 18074, 34596, 58279]}
 
 
-def correct_dc4(events, words):
+def correct_dc4(events: pd.DataFrame, words: pd.DataFrame) -> np.ndarray:
     """Recover local trigger samples for 2/4 without changing published movie times."""
-    with h5py.File(Path(ROOT_DIR) / "sub_2_trial004.h5", "r") as recording:
+    with h5py.File(Path(cast(str, ROOT_DIR)) / "sub_2_trial004.h5", "r") as recording:
         dc = np.rint(recording["data/electrode_163"][:].ravel() / 157.2167544)  # digitizer steps
     # Weak DC4 pulses have a trough followed by a positive peak 27–41 samples later.
     rise = maximum_filter1d(dc, 15)[34:] - dc[:-34]
@@ -55,8 +63,8 @@ def correct_dc4(events, words):
     return words[["est_idx", "est_end_idx"]].to_numpy() + np.where(valid, corrected[i] - samples[i], 0)
 
 
-def corrected_bounds(subject, trial, words):
-    path = Path(ROOT_DIR) / "subject_timings" / f"sub_{subject}_trial{trial:03d}_timings.csv"
+def corrected_bounds(subject: int, trial: int, words: pd.DataFrame) -> np.ndarray:
+    path = Path(cast(str, ROOT_DIR)) / "subject_timings" / f"sub_{subject}_trial{trial:03d}_timings.csv"
     events = pd.read_csv(path)
     if (subject, trial) == (2, 4):
         return correct_dc4(events, words)
@@ -87,7 +95,7 @@ def corrected_bounds(subject, trial, words):
 
 if __name__ == "__main__":
     folder = Path(SAVE_SUBJECT_TRIAL_DF_DIR)
-    arrays = {}
+    arrays: dict[str, Any] = {}
     for subject, trial in [*FIRST_PULSE, (2, 4), (9, 0)]:
         key = f"subject{subject}_trial{trial}"
         words = pd.read_csv(folder / f"{key}_words_df.csv")
