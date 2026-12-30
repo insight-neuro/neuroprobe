@@ -4,6 +4,7 @@ import math
 import time
 from argparse import Namespace
 from typing import (
+    TYPE_CHECKING,
     Any,
     Dict,
     Iterable,
@@ -27,7 +28,9 @@ from torch.utils.data import Dataset
 import neuroprobe.config as neuroprobe_config
 from neuroprobe import BrainTreebankSubject
 from neuroprobe import __version__ as neuroprobe_version
-from neuroprobe.train_test_splits import Fold
+
+if TYPE_CHECKING:
+    from neuroprobe.train_test_splits import Fold
 
 Array = np.ndarray
 Signal = TypeVar("Signal", np.ndarray, torch.Tensor)
