@@ -300,7 +300,7 @@ def preprocess_data(data, electrode_labels, preprocess, preprocess_parameters):
 
 
 def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, preprocess_parameters,
-                          *, include_validation, electrode=None):
+                          *, include_validation, electrode=None, regions=None):
     """Return training rows and held-out rows (test first, then optional validation)."""
     def prepare(dataset, electrode_labels):
         features, labels = [], []
@@ -315,14 +315,38 @@ def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, prepr
             labels.append(label)
         return np.concatenate(features, axis=0), np.asarray(labels)
 
-    # Apply the same training-fitted transform to every held-out row.
-    heldout = fold["test_dataset"]
+    if regions is None:
+        heldout = fold["test_dataset"]
+        if include_validation:
+            heldout = torch.utils.data.ConcatDataset([heldout, fold["val_dataset"]])
+        return prepare(fold["train_dataset"], train_labels) + prepare(heldout, target_labels)
+
+    # Across subjects, align validation with the source electrodes before
+    # stacking held-out rows. Only training rows enter the scaler and PCA fits.
+    source = fold["train_dataset"]
+    n_train = len(source)
     if include_validation:
-        heldout = torch.utils.data.ConcatDataset([heldout, fold["val_dataset"]])
-    return prepare(fold["train_dataset"], train_labels) + prepare(heldout, target_labels)
+        source = torch.utils.data.ConcatDataset([source, fold["val_dataset"]])
+    X, y = prepare(source, train_labels)
+    X_test, y_test = prepare(fold["test_dataset"], target_labels)
+    X, X_test, _ = combine_regions(X, X_test, *regions)
+    if include_validation:
+        X_test = np.concatenate([X_test, X[n_train:]])
+        y_test = np.concatenate([y_test, y[n_train:]])
+    return X[:n_train], y[:n_train], X_test, y_test
 
 
 ############## CLASSIFICATION ###############
+
+
+def _validation_split(X, y, X_val, y_val, val_size):
+    if (X_val is None) != (y_val is None):
+        raise ValueError("Provide X_val and y_val together")
+    if X_val is not None:
+        return X, y, torch.FloatTensor(X_val), torch.LongTensor(y_val)
+    # Preserve the original within-session CNN and transformer split.
+    split = len(X) - int(val_size * len(X))
+    return X[:split], y[:split], X[split:], y[split:]
 
 
 class TransformerClassifier:
@@ -420,7 +444,7 @@ class TransformerClassifier:
         
         return Transformer(input_shape, n_classes, d_model=self.d_model, nhead=self.nhead, dim_feedforward=self.dim_feedforward, dropout=self.dropout, num_layers=self.num_layers)
     
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         # Convert to torch tensors
         X = torch.FloatTensor(X)
         y = torch.LongTensor(y)
@@ -429,14 +453,8 @@ class TransformerClassifier:
         self.classes_ = np.unique(y)
         n_classes = len(self.classes_)
         
-        # Create train/val split - take last portion for validation
-        val_size = int(self.val_size * len(X))
-        train_indices = np.arange(len(X) - val_size)
-        val_indices = np.arange(len(X) - val_size, len(X))
-        
-        X_train, y_train = X[train_indices], y[train_indices]
-        X_val, y_val = X[val_indices], y[val_indices]
-        
+        X_train, y_train, X_val, y_val = _validation_split(X, y, X_val, y_val, self.val_size)
+
         log(f"Training with {len(X_train)} samples, validating with {len(X_val)} samples", priority=3, indent=2)
         
         # Create model
@@ -604,7 +622,7 @@ class CNNClassifier:
         
         return CNN(input_shape, n_classes)
     
-    def fit(self, X, y):
+    def fit(self, X, y, X_val=None, y_val=None):
         # Convert to torch tensors
         X = torch.FloatTensor(X)
         y = torch.LongTensor(y)
@@ -613,14 +631,8 @@ class CNNClassifier:
         self.classes_ = np.unique(y)
         n_classes = len(self.classes_)
         
-        # Create train/val split - take last portion for validation
-        val_size = int(self.val_size * len(X))
-        train_indices = np.arange(len(X) - val_size)
-        val_indices = np.arange(len(X) - val_size, len(X))
-        
-        X_train, y_train = X[train_indices], y[train_indices]
-        X_val, y_val = X[val_indices], y[val_indices]
-        
+        X_train, y_train, X_val, y_val = _validation_split(X, y, X_val, y_val, self.val_size)
+
         log(f"Training with {len(X_train)} samples, validating with {len(X_val)} samples", priority=3, indent=2)
         
         # Create model

@@ -37,8 +37,8 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
     Lite uses a fixed pair of recordings from different people and movies.
     Nano and Full use subject 2 trial 4. With include_all_train_subjects,
     return one evaluation per other Lite (or Nano) recording, filtering only by subject.
-    Each donor keeps its original training budget. The target recording is
-    divided at its midpoint before balancing validation and test separately.
+    Split each donor's playback span 75/25 for training and validation.
+    Reserve the full target for testing. Lite caps are 3500/700/3500.
 
     Args:
         all_subjects (dict): Dictionary mapping subject IDs to Subject objects
@@ -57,10 +57,10 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
 
     Returns:
         list: A list of dictionaries, each containing:
-            - train_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Training dataset
+            - train_dataset (Subset): Training dataset
             - val_dataset (Subset): Validation dataset
             - test_dataset (Subset): Test dataset
-            - temporal_split (dict): Target validation/test bounds and counts
+            - temporal_split (dict): Target and source bounds and counts
     """
     if include_all_train_subjects:
         trials = NEUROPROBE_NANO_SUBJECT_TRIALS if nano else NEUROPROBE_LITE_SUBJECT_TRIALS
@@ -79,9 +79,7 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
         **options,
     )
     return [
-        dict(target, train_dataset=BrainTreebankSubjectTrialBenchmarkDataset(
-            all_subjects[subject_id], trial_id, max_samples=max_samples, **options
-        ))
+        _transfer_fold(target, [(all_subjects[subject_id], trial_id)], max_samples, options)
         for subject_id, trial_id in train_subject_trials
     ]
 
@@ -98,8 +96,8 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
                           max_samples=None, include_all_other_trials=False):
     """Generate train/test splits for Cross-Session evaluation.
 
-    Train on another trial from the same subject. The target recording is
-    divided at its midpoint before balancing validation and test separately.
+    Split another trial's playback span 75/25 for training and validation.
+    Reserve the full target for testing. Lite caps are 3500/700/3500.
 
     Args:
         test_subject (Subject): Subject object containing brain recording data
@@ -116,10 +114,10 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
         include_all_other_trials (bool, optional): Pool eligible donors instead of using the first eligible trial.
     Returns:
         list: A list of dictionaries, each containing:
-            - train_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Training dataset
+            - train_dataset (Subset): Training dataset
             - val_dataset (Subset): Validation dataset
             - test_dataset (Subset): Test dataset
-            - temporal_split (dict): Target validation/test bounds and counts
+            - temporal_split (dict): Target and source bounds and counts
     """
     trials = (
         [trial for subject, trial in NEUROPROBE_LITE_SUBJECT_TRIALS
@@ -140,19 +138,22 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
         test_subject, test_trial_id, target_only=True, max_samples=max_samples,
         **options,
     )
-    if include_all_other_trials:
-        donor_cap = None if max_samples is None else max_samples // len(donors)
-        train_dataset = ConcatDataset([
-            BrainTreebankSubjectTrialBenchmarkDataset(
-                test_subject, trial, max_samples=donor_cap, **options
-            )
-            for trial in donors
-        ])
-    else:
-        train_dataset = BrainTreebankSubjectTrialBenchmarkDataset(
-            test_subject, donors[0], max_samples=max_samples, **options
-        )
-    return [dict(target, train_dataset=train_dataset)]
+    sources = [(test_subject, trial) for trial in (donors if include_all_other_trials else donors[:1])]
+    return [_transfer_fold(target, sources, max_samples, options)]
+
+
+def _transfer_fold(target, sources, max_samples, options):
+    """Keep each source's time bounds separate from the target clock."""
+    cap = None if max_samples is None else max_samples // len(sources)
+    folds = []
+    for subject, trial in sources:
+        fold, = _recording_folds(subject, trial, source=True, max_samples=cap, **options)
+        folds.append(fold)
+    result = dict(target)
+    result["temporal_split"] = dict(target["temporal_split"], sources=[f["temporal_split"] for f in folds])
+    for key in ("train_dataset", "val_dataset"):
+        result[key] = folds[0][key] if len(folds) == 1 else ConcatDataset([f[key] for f in folds])
+    return result
 
 
 def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype=torch.float32,
@@ -194,7 +195,7 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
             - temporal_split (dict): Protocol, block bounds in sample indices, settings and class counts
     """
     return _recording_folds(
-        test_subject, test_trial_id, target_only=False, max_samples=max_samples,
+        test_subject, test_trial_id, max_samples=max_samples,
         dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,
         binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
         start_neural_data_before_word_onset=start_neural_data_before_word_onset,
@@ -202,11 +203,11 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
     )
 
 
-def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
+def _recording_folds(test_subject, test_trial_id, *, target_only=False, source=False, max_samples,
                      lite, nano,
                      start_neural_data_before_word_onset, end_neural_data_after_word_onset,
                      **dataset_options):
-    """Select complete target windows before any tier cap or balancing."""
+    """Select complete windows before any tier cap or balancing."""
     if max_samples is not None and (isinstance(max_samples, bool) or not isinstance(max_samples, (int, np.integer)) or max_samples < 1):
         raise ValueError("max_samples must be a positive integer or None")
     for name, value in (("start_neural_data_before_word_onset", start_neural_data_before_word_onset),
@@ -222,7 +223,7 @@ def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
         lite=lite, nano=nano, defer_selection=True,
     )
     budget = NEUROPROBE_NANO_MAX_SAMPLES if nano else NEUROPROBE_LITE_MAX_SAMPLES if lite else None
-    if budget is not None:
+    if budget is not None and not (source or target_only):
         # Retain the historical tier's attainable total cap, without discarding
         # candidates before they have been assigned to a temporal block.
         budget = min(budget, dataset.n_classes * min(len(indices) for indices in dataset.label_indices.values()))
@@ -245,10 +246,13 @@ def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
         starts, ends, labels, recording_n_samples=recording_n_samples,
         sampling_rate=SAMPLING_RATE, n_classes=dataset.n_classes,
         max_samples=budget if budget else None, target_only=target_only,
+        source_span=dataset.playback_span if source else None,
         label_bounds=label_bounds,
     )
     result = []
     for fold in folds:
+        if source or target_only:
+            fold["temporal_split"].update(subject_id=test_subject.subject_id, trial_id=test_trial_id)
         output = {"temporal_split": fold["temporal_split"]}
         for split, indices in fold["indices"].items():
             subset = Subset(dataset, indices)

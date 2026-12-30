@@ -216,17 +216,14 @@ for eval_name in eval_names:
             log(f"Fold {fold_idx+1}, Bin {bin_start}-{bin_end}")
             log("Preparing and preprocessing data...", priority=2, indent=1)
 
+            use_val = classifier_type == "mlp" or (splits_type != "WithinSession" and classifier_type != "linear")
             X_train, y_train, X_heldout, y_heldout = prepare_fold_examples(
                 fold, train_subject.electrode_labels, subject.electrode_labels,
                 slice(data_idx_from, data_idx_to), preprocess_parameters,
-                include_validation=classifier_type == "mlp",
+                include_validation=use_val,
+                regions=(get_region_labels(train_subject), get_region_labels(subject))
+                if splits_type == "CrossSubject" else None,
             )
-
-            if splits_type == "CrossSubject":
-                if verbose: log("Combining regions...", priority=2, indent=1)
-                regions_train = get_region_labels(train_subject)
-                regions_test = get_region_labels(subject)
-                X_train, X_heldout, common_regions = combine_regions(X_train, X_heldout, regions_train, regions_test)
 
             # Flatten the data after preprocessing in-place
             original_X_train_shape = X_train.shape
@@ -257,26 +254,27 @@ for eval_name in eval_names:
 
             log(f"Training model...", priority=2, indent=1)
 
+            if classifier_type in ("cnn", "transformer"):
+                X_train = X_train.reshape(original_X_train_shape)
+                X_heldout = X_heldout.reshape(original_X_test_shape)
             n_test = len(fold["test_dataset"])
             X_test, y_test = X_heldout[:n_test], y_heldout[:n_test]
 
             # Train the classifier
             if classifier_type == 'linear':
                 clf = LogisticRegression(random_state=seed, max_iter=10000, tol=1e-3)
-                clf.fit(X_train, y_train)
             elif classifier_type == 'cnn':
-                X_train = X_train.reshape(original_X_train_shape)
-                X_test = X_test.reshape(original_X_test_shape)
                 clf = CNNClassifier(random_state=seed)
-                clf.fit(X_train, y_train)
             elif classifier_type == 'transformer':
-                X_train = X_train.reshape(original_X_train_shape)
-                X_test = X_test.reshape(original_X_test_shape)
                 clf = TransformerClassifier(random_state=seed)
-                clf.fit(X_train, y_train)
             elif classifier_type == 'mlp':
                 clf = MLPClassifier(random_state=seed)
+            else:
+                raise ValueError(f"Invalid classifier type: {classifier_type}")
+            if use_val:
                 clf.fit(X_train, y_train, X_val=X_heldout[n_test:], y_val=y_heldout[n_test:])
+            else:
+                clf.fit(X_train, y_train)
 
             torch.cuda.empty_cache()
             gc.collect()
