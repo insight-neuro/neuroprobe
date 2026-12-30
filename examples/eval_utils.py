@@ -857,7 +857,7 @@ class MLPClassifier:
         max_iter: int = 100,
         batch_size: int = 200,
         learning_rate: float = 0.00001,
-        hidden_dims: Sequence[int] = [1024, 1024],
+        hidden_dims: Optional[Sequence[int]] = [1024, 1024],
         tol: float = 1e-8,
         patience: int = 100,
     ) -> None:
