@@ -1,4 +1,5 @@
 import neuroprobe.config as neuroprobe_config
+from neuroprobe import __version__ as neuroprobe_version
 
 from sklearn.metrics import roc_auc_score
 import torch, numpy as np
@@ -32,14 +33,23 @@ def log(message, priority=0, indent=0):
     print(f"[{current_time} gpu {gpu_memory_reserved:04.1f}G ram {ram_usage:05.1f}G] {' '*4*indent}{message}")
 
 
+def temporal_result_suffix(args, start_s, end_s, tier):
+    # Earlier MLP runs selected checkpoints using test labels.
+    selection = "_val" if args.classifier_type == "mlp" else ""
+    return (
+        f"_neuroprobe{neuroprobe_version}_temporal_target{start_s}_{end_s}"
+        f"_{args.split_type}_{tier}_binary{args.binary_tasks}_seed{args.seed}{selection}"
+    )
+
+
 ############## ELECTRODE SUBSET ###############
 
 def subset_electrodes(subject, lite=False, nano=False):
     all_electrode_labels = subject.electrode_labels
-    if lite:
-        all_electrode_labels = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[subject.subject_identifier]
-    elif nano:
+    if nano:
         all_electrode_labels = neuroprobe_config.NEUROPROBE_NANO_ELECTRODES[subject.subject_identifier]
+    elif lite:
+        all_electrode_labels = neuroprobe_config.NEUROPROBE_LITE_ELECTRODES[subject.subject_identifier]
     subject.set_electrode_subset(all_electrode_labels)  # Use all electrodes
     return all_electrode_labels
 
@@ -183,7 +193,8 @@ def remove_line_noise(data, fs=2048, line_freq=60):
     
     # Convert back to tensor if input was a tensor
     if was_tensor:
-        filtered_data = torch.from_numpy(filtered_data).to(device)
+        # filtfilt can return a reversed-stride view, which Torch cannot wrap.
+        filtered_data = torch.from_numpy(np.ascontiguousarray(filtered_data)).to(device)
     
     return filtered_data
 
@@ -286,6 +297,29 @@ def preprocess_data(data, electrode_labels, preprocess, preprocess_parameters):
             data, electrode_labels, original_electrode_indices = laplacian_rereference_neural_data(data, electrode_labels, remove_non_laplacian=False)
     return data
 
+
+
+def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, preprocess_parameters,
+                          *, include_validation, electrode=None):
+    """Return training rows and held-out rows (test first, then optional validation)."""
+    def prepare(dataset, electrode_labels):
+        features, labels = [], []
+        index = electrode_labels.index(electrode) if electrode is not None else None
+        for signal, label in dataset:
+            # Filter each eligible window independently, never a joined time series.
+            window = signal[:, sample_slice].unsqueeze(0)
+            x = preprocess_data(window, electrode_labels, preprocess_parameters["type"], preprocess_parameters)
+            if index is not None:
+                x = x[:, index]
+            features.append(x.float().numpy())
+            labels.append(label)
+        return np.concatenate(features, axis=0), np.asarray(labels)
+
+    # Apply the same training-fitted transform to every held-out row.
+    heldout = fold["test_dataset"]
+    if include_validation:
+        heldout = torch.utils.data.ConcatDataset([heldout, fold["val_dataset"]])
+    return prepare(fold["train_dataset"], train_labels) + prepare(heldout, target_labels)
 
 
 ############## CLASSIFICATION ###############
@@ -742,14 +776,18 @@ class MLPClassifier:
         
         return MLP(input_size, n_classes, self.hidden_dims)
     
-    def fit(self, X, y, X_val=None, y_val=None):
-        # Convert to torch tensors
-        X = torch.FloatTensor(X)
-        y = torch.LongTensor(y)
+    def score_auroc(self, features, labels):
+        probabilities = self.predict_proba(features)
+        if len(self.classes_) == 2:
+            return roc_auc_score(labels, probabilities[:, 1])
+        return roc_auc_score(labels, probabilities, multi_class="ovr", average="macro")
 
-        if X_val is not None and y_val is not None:
-            X_val = torch.FloatTensor(X_val)
-            y_val = torch.LongTensor(y_val)
+    def fit(self, X, y, X_val=None, y_val=None):
+        """Fit for the full budget unless a separate validation set is supplied."""
+        if (X_val is None) != (y_val is None):
+            raise ValueError("Provide X_val and y_val together")
+        X = torch.as_tensor(X, dtype=torch.float32)
+        y = torch.as_tensor(y, dtype=torch.long)
 
         # Get unique classes
         self.classes_ = np.unique(y)
@@ -770,13 +808,11 @@ class MLPClassifier:
         # Training loop
         best_model_state = None
         patience_counter = 0
-        best_val_auroc = 0.0
+        best_val_auroc = float("-inf")
 
         for epoch in range(self.max_iter):
             self.model.train()
             train_loss = 0.0
-            train_correct = 0
-            train_total = 0
 
             for i in range(0, len(X), self.batch_size):
                 batch_X = X[i:i+self.batch_size].to(self.device)
@@ -789,27 +825,16 @@ class MLPClassifier:
                 optimizer.step()
 
                 train_loss += loss.item() * batch_X.size(0)
-                _, predicted = torch.max(outputs.data, 1)
-                train_total += batch_y.size(0)
-                train_correct += (predicted == batch_y).sum().item()
 
-            train_loss = train_loss / train_total
-            train_probs = self.predict_proba(X)
-            train_auroc = roc_auc_score(y, train_probs[:, 1], multi_class='ovr', average='macro')
-            
-            # Calculate val AUROC if val data is provided
-            if X_val is not None and y_val is not None:
-                all_val_probs = []
-                with torch.no_grad():
-                    for i in range(0, len(X_val), self.batch_size):
-                        batch_X = X_val[i:i+self.batch_size].to(self.device)
-                        outputs = self.model(batch_X)
-                        probs = torch.nn.functional.softmax(outputs, dim=1)
-                        all_val_probs.append(probs.cpu().numpy())
-                val_probs = np.concatenate(all_val_probs, axis=0)
-                val_auroc = roc_auc_score(y_val, val_probs[:, 1], multi_class='ovr', average='macro')
+            train_loss /= len(X)
+            train_auroc = self.score_auroc(X, y)
+            metrics = f"Epoch {epoch+1}/{self.max_iter}: Train loss: {train_loss:.8f}, Train AUROC: {train_auroc:.4f}"
+            if X_val is None:
+                log(metrics, priority=3, indent=2)
+                continue
 
-            log(f"Epoch {epoch+1}/{self.max_iter}: Train loss: {train_loss:.8f}, Train AUROC: {train_auroc:.4f}, Val AUROC: {val_auroc:.4f}", priority=3, indent=2)
+            val_auroc = self.score_auroc(X_val, y_val)
+            log(f"{metrics}, Val AUROC: {val_auroc:.4f}", priority=3, indent=2)
 
             # Early stopping based on validation AUROC
             if val_auroc > best_val_auroc + self.tol:
@@ -826,7 +851,7 @@ class MLPClassifier:
         # Load best model
         if best_model_state is not None:
             self.model.load_state_dict(best_model_state)
-        log(f"Training complete. Best validation AUROC: {best_val_auroc:.4f}", priority=3, indent=2)
+            log(f"Training complete. Best validation AUROC: {best_val_auroc:.4f}", priority=3, indent=2)
         return self
     
     def predict_proba(self, X):

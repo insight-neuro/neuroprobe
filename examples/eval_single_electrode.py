@@ -40,7 +40,7 @@ parser.add_argument('--preprocess.stft.max_frequency', type=int, default=150, he
 parser.add_argument('--preprocess.stft.min_frequency', type=int, default=0, help='Minimum frequency (Hz) to keep after FFT calculation (only used if preprocess is stft_absangle, stft_realimag, or stft_abs)')
 
 parser.add_argument('--split_type', type=str, choices=splits_options, default='CrossSession', help=f'Type of splits to use ({", ".join(splits_options)})')
-parser.add_argument('--seed', type=int, default=42, help='Random seed')
+parser.add_argument('--seed', type=int, default=42, help='Model seed. Does not affect benchmark splits.')
 parser.add_argument('--only_1second', action='store_true', help='Whether to only evaluate on 1 second after word onset') # NOTE: set this to true for the Neuroprobe benchmark
 parser.add_argument('--lite', action='store_true', help='Whether to use the lite eval for Neuroprobe (which is the default)')
 parser.add_argument('--electrodes', type=str, default='all', help='Electrode labels to evaluate on. If multiple, separate with commas.')
@@ -52,7 +52,7 @@ eval_names = args.eval_name.split(',') if ',' in args.eval_name else [args.eval_
 subject_id = args.subject_id
 trial_id = args.trial_id 
 verbose = bool(args.verbose)
-save_dir = args.save_dir
+root_save_dir = args.save_dir
 only_1second = bool(args.only_1second)
 electrodes = args.electrodes.split(',') if ',' in args.electrodes else [args.electrodes]
 seed = args.seed
@@ -76,8 +76,16 @@ preprocess_parameters = {
 
 model_name = model_name_from_classifier_type(classifier_type)
 
-bins_start_before_word_onset_seconds = 0.5# if not only_1second else 0
-bins_end_after_word_onset_seconds = 1.5# if not only_1second else 1
+bins_start_before_word_onset_seconds = 0.5 if not only_1second else 0
+bins_end_after_word_onset_seconds = 1.5 if not only_1second else 1
+split_options = dict(
+    dtype=torch.float32, output_indices=False, output_dict=False,
+    start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
+    end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * neuroprobe_config.SAMPLING_RATE),
+    lite=lite, binary_tasks=binary_tasks,
+    max_samples=3500,
+)
+
 bin_size_seconds = 0.25
 bin_step_size_seconds = 0.125
 
@@ -116,7 +124,15 @@ for eval_name in eval_names:
     preprocess_suffix += f"_maxfreq{preprocess_parameters['stft']['max_frequency']}" if 'stft' in preprocess_type else ''
     preprocess_suffix += f"_minfreq{preprocess_parameters['stft']['min_frequency']}" if 'stft' in preprocess_type and preprocess_parameters['stft']['min_frequency'] != 0 else ''
 
-    save_dir = f"{save_dir}/{classifier_type}_{preprocess_suffix}_single_electrode"
+    tier = "lite" if lite else "full"
+    preprocess_suffix += temporal_result_suffix(
+        args, bins_start_before_word_onset_seconds, bins_end_after_word_onset_seconds, tier
+    )
+
+    # Earlier untransformed single-electrode runs indexed a time point as a channel.
+    if splits_type == "WithinSession" and "stft" not in preprocess_type:
+        preprocess_suffix += "_channel"
+    save_dir = f"{root_save_dir}/{classifier_type}_{preprocess_suffix}_single_electrode"
     os.makedirs(save_dir, exist_ok=True)
     filename = f"electrode_{subject.subject_identifier}_{trial_id}_{eval_name}.json"
     
@@ -160,17 +176,13 @@ for eval_name in eval_names:
         }
 
         if splits_type == "WithinSession":
-            folds = neuroprobe_train_test_splits.generate_splits_within_session(subject, trial_id, eval_name, dtype=torch.float32, 
-                                                                                            output_indices=False, output_dict=False,
-                                                                                            start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds*neuroprobe_config.SAMPLING_RATE), 
-                                                                                            end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds*neuroprobe_config.SAMPLING_RATE),
-                                                                                            lite=lite, max_samples=3500, binary_tasks=binary_tasks)
+            folds = neuroprobe_train_test_splits.generate_splits_within_session(
+                subject, trial_id, eval_name, **split_options
+            )
         elif splits_type == "CrossSession":
-            folds = neuroprobe_train_test_splits.generate_splits_cross_session(subject, trial_id, eval_name, dtype=torch.float32, 
-                                                                                            output_indices=False, output_dict=False,
-                                                                                            start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds*neuroprobe_config.SAMPLING_RATE), 
-                                                                                            end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds*neuroprobe_config.SAMPLING_RATE),
-                                                                                            lite=lite, max_samples=3500, include_all_other_trials=True, binary_tasks=binary_tasks)
+            folds = neuroprobe_train_test_splits.generate_splits_cross_session(
+                subject, trial_id, eval_name, include_all_other_trials=True, **split_options
+            )
 
         for bin_start, bin_end in zip(bin_starts, bin_ends):
             data_idx_from = int((bin_start+bins_start_before_word_onset_seconds)*neuroprobe_config.SAMPLING_RATE)
@@ -184,30 +196,33 @@ for eval_name in eval_names:
 
             # Loop over all folds
             for fold_idx, fold in enumerate(folds):
-                train_dataset = fold["train_dataset"]
-                test_dataset = fold["test_dataset"]
+                if "temporal_split" in fold and any(len(fold[f"{split}_dataset"]) == 0 for split in ("train", "val", "test")):
+                    bin_results["folds"].append({"fold_idx": fold_idx, "status": "skipped",
+                                                  "skip_reason": "insufficient_class_support",
+                                                  "temporal_split": fold["temporal_split"]})
+                    continue
 
-                # Convert PyTorch dataset to numpy arrays for scikit-learn - now using proper preprocess_parameters
-                X_train = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in train_dataset])
-                y_train = np.array([item[1] for item in train_dataset])
-                X_test = np.array([preprocess_data(item[0][:, data_idx_from:data_idx_to].float().numpy(), subject.electrode_labels, preprocess_type, preprocess_parameters) for item in test_dataset])
-                y_test = np.array([item[1] for item in test_dataset])
-
-                X_train = X_train[:, 0, subject.electrode_labels.index(electrode_label)]
-                X_test = X_test[:, 0, subject.electrode_labels.index(electrode_label)]
+                X_train, y_train, X_heldout, y_heldout = prepare_fold_examples(
+                    fold, subject.electrode_labels, subject.electrode_labels,
+                    slice(data_idx_from, data_idx_to), preprocess_parameters,
+                    include_validation=classifier_type == "mlp", electrode=electrode_label,
+                )
 
                 # Flatten the data after preprocessing
                 original_X_train_shape = X_train.shape
-                original_X_test_shape = X_test.shape
+                original_X_test_shape = X_heldout.shape
                 X_train = X_train.reshape(X_train.shape[0], -1)
-                X_test = X_test.reshape(X_test.shape[0], -1)
+                X_heldout = X_heldout.reshape(X_heldout.shape[0], -1)
 
                 # Standardize the data
                 scaler = StandardScaler()
                 X_train = scaler.fit_transform(X_train)
-                X_test = scaler.transform(X_test)
+                X_heldout = scaler.transform(X_heldout)
 
-                # Train logistic regression
+                n_test = len(fold["test_dataset"])
+                X_test, y_test = X_heldout[:n_test], y_heldout[:n_test]
+
+                # Train the classifier
                 if classifier_type == 'linear':
                     clf = LogisticRegression(random_state=seed, max_iter=10000, tol=1e-3)
                 elif classifier_type == 'cnn':
@@ -219,12 +234,13 @@ for eval_name in eval_names:
                     X_test = X_test.reshape(original_X_test_shape)
                     clf = TransformerClassifier(random_state=seed)
                 elif classifier_type == 'mlp':
-                    X_train = X_train.reshape(original_X_train_shape)
-                    X_test = X_test.reshape(original_X_test_shape)
                     clf = MLPClassifier(random_state=seed)
                 else:
                     raise ValueError(f"Invalid classifier type: {classifier_type}")
-                clf.fit(X_train, y_train)
+                if classifier_type == 'mlp':
+                    clf.fit(X_train, y_train, X_val=X_heldout[n_test:], y_val=y_heldout[n_test:])
+                else:
+                    clf.fit(X_train, y_train)
 
                 # Evaluate model
                 train_accuracy = clf.score(X_train, y_train)
@@ -265,6 +281,9 @@ for eval_name in eval_names:
                     "test_accuracy": float(test_accuracy),
                     "test_roc_auc": float(test_roc)
                 }
+                if "temporal_split" in fold:
+                    fold_result["fold_idx"] = fold_idx
+                    fold_result["temporal_split"] = fold["temporal_split"]
                 bin_results["folds"].append(fold_result)
                 if verbose: 
                     log(f"Electrode {electrode_label} ({electrode_idx+1}/{len(all_electrode_labels)}), Fold {fold_idx+1}, Bin {bin_start}-{bin_end}: Train accuracy: {train_accuracy:.3f}, Test accuracy: {test_accuracy:.3f}, Train ROC AUC: {train_roc:.3f}, Test ROC AUC: {test_roc:.3f}", priority=0)

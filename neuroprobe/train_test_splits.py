@@ -1,29 +1,30 @@
 import torch
-from torch.utils.data import Dataset, DataLoader, Subset, ConcatDataset
-from sklearn.model_selection import KFold
+from torch.utils.data import Subset, ConcatDataset
 import numpy as np
 
 from .datasets import BrainTreebankSubjectTrialBenchmarkDataset
 from .config import *
+from .temporal_splits import temporal_fold_indices
 
 
 def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, eval_name, dtype=torch.float32,
                           lite=True, nano=False,
 
                           include_all_train_subjects=False, # if True, include all other subjects for training (defaults to False). If False, only include subject 2 trial 4
-                          
+
                           # Dataset parameters
                           binary_tasks=True,
                           output_indices=False, # if True, the dataset will return the window indices instead of the neural data
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE), 
+                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
                           end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
                           max_samples=None):
     """Generate train/test splits for Cross-Subject evaluation.
-    
-    This function creates train/test splits by using one subject and movie as the test set,
-    and using all other subjects and movies (except the test movie) as the training set.
-    This evaluates generalization across both subjects and movie content (i.e. the same subject but different movies).
+
+    Use subject 2 trial 4 by default. With include_all_train_subjects,
+    return one evaluation per other Lite (or Nano) recording, filtering only by subject.
+    Each donor keeps its original training budget. The target recording is
+    divided at its midpoint before balancing validation and test separately.
 
     Args:
         all_subjects (dict): Dictionary mapping subject IDs to Subject objects
@@ -34,72 +35,59 @@ def generate_splits_cross_subject(all_subjects, test_subject_id, test_trial_id, 
         lite (bool): if True, the eval is Neuroprobe (the default), otherwise it is Neuroprobe-Full.
         nano (bool): if True, the eval is Neuroprobe-Nano (the default), otherwise it is Neuroprobe (if lite is True)
 
-        # Dataset parameters
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
-        start_neural_data_before_word_onset (int, optional): Number of seconds before the word onset to start the neural data. Defaults to START_NEURAL_DATA_BEFORE_WORD_ONSET.
-        end_neural_data_after_word_onset (int, optional): Number of seconds after the word onset to end the neural data. Defaults to END_NEURAL_DATA_AFTER_WORD_ONSET.
+        start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
+        end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
         max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
-        
+
     Returns:
         list: A list of dictionaries, each containing:
             - train_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Training dataset
-            - val_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Validation dataset
-            - test_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Test dataset
+            - val_dataset (Subset): Validation dataset
+            - test_dataset (Subset): Test dataset
+            - temporal_split (dict): Target validation/test bounds and counts
     """
     if include_all_train_subjects:
-        train_subject_trials = [(subject_id, trial_id) for subject_id, trial_id in NEUROPROBE_LITE_SUBJECT_TRIALS if subject_id != test_subject_id]
+        trials = NEUROPROBE_NANO_SUBJECT_TRIALS if nano else NEUROPROBE_LITE_SUBJECT_TRIALS
+        train_subject_trials = [(subject, trial) for subject, trial in trials if subject != test_subject_id]
     else:
         train_subject_trials = [(DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID)]
-        assert test_subject_id != DS_DM_TRAIN_SUBJECT_ID, "Test subject cannot be the same as the training subject."
+        if test_subject_id == DS_DM_TRAIN_SUBJECT_ID:
+            raise ValueError("Cross-subject evaluation requires a different donor subject")
 
-    datasets = []
-    for train_subject_id, train_trial_id in train_subject_trials:
-        test_dataset = BrainTreebankSubjectTrialBenchmarkDataset(all_subjects[test_subject_id], test_trial_id, dtype=dtype, eval_name=eval_name, 
-                                                                binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict, start_neural_data_before_word_onset=start_neural_data_before_word_onset, end_neural_data_after_word_onset=end_neural_data_after_word_onset,
-                                                                lite=lite, nano=nano, max_samples=max_samples)
-        
-        train_dataset = BrainTreebankSubjectTrialBenchmarkDataset(all_subjects[train_subject_id], train_trial_id, dtype=dtype, eval_name=eval_name, 
-                                                                    binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict, start_neural_data_before_word_onset=start_neural_data_before_word_onset, end_neural_data_after_word_onset=end_neural_data_after_word_onset,
-                                                                    lite=lite, nano=nano, max_samples=max_samples)
+    options = dict(
+        dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,
+        binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
+        start_neural_data_before_word_onset=start_neural_data_before_word_onset,
+        end_neural_data_after_word_onset=end_neural_data_after_word_onset,
+    )
+    target, = _recording_folds(
+        all_subjects[test_subject_id], test_trial_id, target_only=True, max_samples=max_samples,
+        **options,
+    )
+    return [
+        dict(target, train_dataset=BrainTreebankSubjectTrialBenchmarkDataset(
+            all_subjects[subject_id], trial_id, max_samples=max_samples, **options
+        ))
+        for subject_id, trial_id in train_subject_trials
+    ]
 
-        test_size = len(test_dataset)
-        val_size = test_size // 2
-        val_indices = list(range(val_size))
-        test_indices = list(range(val_size, test_size))
-        val_dataset = Subset(test_dataset, val_indices)
-        test_dataset = Subset(test_dataset, test_indices)
-        # copy the electrode coordinates and labels from the test dataset to the val and test datasets
-        val_dataset.electrode_coordinates = test_dataset.dataset.electrode_coordinates
-        val_dataset.electrode_labels = test_dataset.dataset.electrode_labels
-        test_dataset.electrode_coordinates = test_dataset.dataset.electrode_coordinates
-        test_dataset.electrode_labels = test_dataset.dataset.electrode_labels
-
-        datasets.append(
-            {
-                "train_dataset": train_dataset,
-                "val_dataset": val_dataset,
-                "test_dataset": test_dataset
-            }
-        )
-    return datasets
-    
 
 def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=torch.float32,
                           lite=True,
-                          
+
                           # Dataset parameters
                           binary_tasks=True,
                           output_indices=False, # if True, the dataset will return the window indices instead of the neural data
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE), 
+                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
                           end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
                           max_samples=None, include_all_other_trials=False):
     """Generate train/test splits for Cross-Session evaluation.
-    
-    This function creates train/test splits by using one movie as the test set and all other
-    movies from the same subject as the training set (trimmed at max_other_trials movies). 
-    Unlike Within-Session, this does not perform k-fold cross validation since movies are already naturally separated.
+
+    Train on another trial from the same subject. The target recording is
+    divided at its midpoint before balancing validation and test separately.
 
     Args:
         test_subject (Subject): Subject object containing brain recording data
@@ -108,83 +96,68 @@ def generate_splits_cross_session(test_subject, test_trial_id, eval_name, dtype=
         dtype (torch.dtype, optional): Data type for tensors. Defaults to torch.float32.
         lite (bool): if True, the eval is Neuroprobe (the default), otherwise it is Neuroprobe-Full.
 
-        # Dataset parameters
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
-        start_neural_data_before_word_onset (int, optional): Number of seconds before the word onset to start the neural data. Defaults to START_NEURAL_DATA_BEFORE_WORD_ONSET.
-        end_neural_data_after_word_onset (int, optional): Number of seconds after the word onset to end the neural data. Defaults to END_NEURAL_DATA_AFTER_WORD_ONSET.
+        start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
+        end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
         max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
-        include_all_other_trials (bool, optional): if True, include all other trials for training (defaults to False). If False, only include the longest trial for training (NOTE: for Neuroprobe, there is no choice).
+        include_all_other_trials (bool, optional): Pool eligible donors instead of using the first eligible trial.
     Returns:
         list: A list of dictionaries, each containing:
             - train_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Training dataset
-            - val_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Validation dataset
-            - test_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Test dataset
+            - val_dataset (Subset): Validation dataset
+            - test_dataset (Subset): Test dataset
+            - temporal_split (dict): Target validation/test bounds and counts
     """
-    assert len(NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id]) > 1, f"Training subject must have at least two trials. But subject {test_subject.subject_id} has only {len(NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id])} trials."
-    
-    test_dataset = BrainTreebankSubjectTrialBenchmarkDataset(test_subject, test_trial_id, dtype=dtype, eval_name=eval_name, 
-                                                             binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict, start_neural_data_before_word_onset=start_neural_data_before_word_onset, end_neural_data_after_word_onset=end_neural_data_after_word_onset,
-                                                             lite=lite, max_samples=max_samples)
-        
+    trials = (
+        [trial for subject, trial in NEUROPROBE_LITE_SUBJECT_TRIALS
+         if subject == test_subject.subject_id]
+        if lite else NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id]
+    )
+    donors = [trial for trial in trials if trial != test_trial_id]
+    if not donors:
+        raise ValueError("Cross-session evaluation requires a different donor trial")
+
+    options = dict(
+        dtype=dtype, eval_name=eval_name, lite=lite, nano=False,
+        binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
+        start_neural_data_before_word_onset=start_neural_data_before_word_onset,
+        end_neural_data_after_word_onset=end_neural_data_after_word_onset,
+    )
+    target, = _recording_folds(
+        test_subject, test_trial_id, target_only=True, max_samples=max_samples,
+        **options,
+    )
     if include_all_other_trials:
-        train_trial_ids = [trial_id for trial_id in NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id] if trial_id != test_trial_id]
-
-        if max_samples is not None:
-            max_samples = max_samples // len(train_trial_ids)
-
-        train_datasets = [BrainTreebankSubjectTrialBenchmarkDataset(test_subject, train_trial_id, dtype=dtype, eval_name=eval_name, 
-                                                                    binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict, start_neural_data_before_word_onset=start_neural_data_before_word_onset, end_neural_data_after_word_onset=end_neural_data_after_word_onset,
-                                                                    lite=lite, max_samples=max_samples) for train_trial_id in train_trial_ids]
-        train_dataset = ConcatDataset(train_datasets)
+        donor_cap = None if max_samples is None else max_samples // len(donors)
+        train_dataset = ConcatDataset([
+            BrainTreebankSubjectTrialBenchmarkDataset(
+                test_subject, trial, max_samples=donor_cap, **options
+            )
+            for trial in donors
+        ])
     else:
-        if not lite:
-            train_trial_id = NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id][0]
-            if train_trial_id == test_trial_id:
-                train_trial_id = NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT[test_subject.subject_id][1] # If the longest trial is the test trial, use the second longest trial for training
-        else:
-            train_trial_id = [trial_id for subject_id, trial_id in NEUROPROBE_LITE_SUBJECT_TRIALS if subject_id == test_subject.subject_id and trial_id != test_trial_id][0] # Get the first other trial for the training set (there should only be one)
-        
-
-        train_dataset = BrainTreebankSubjectTrialBenchmarkDataset(test_subject, train_trial_id, dtype=dtype, eval_name=eval_name, 
-                                                                    binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict, start_neural_data_before_word_onset=start_neural_data_before_word_onset, end_neural_data_after_word_onset=end_neural_data_after_word_onset,
-                                                                    lite=lite, max_samples=max_samples)
-
-    test_size = len(test_dataset)
-    val_size = test_size // 2
-    val_indices = list(range(val_size))
-    test_indices = list(range(val_size, test_size))
-    val_dataset = Subset(test_dataset, val_indices)
-    test_dataset = Subset(test_dataset, test_indices)
-    # copy the electrode coordinates and labels from the test dataset to the val and test datasets
-    val_dataset.electrode_coordinates = test_dataset.dataset.electrode_coordinates
-    val_dataset.electrode_labels = test_dataset.dataset.electrode_labels
-    test_dataset.electrode_coordinates = test_dataset.dataset.electrode_coordinates
-    test_dataset.electrode_labels = test_dataset.dataset.electrode_labels
-
-    return [
-        {
-            "train_dataset": train_dataset,
-            "val_dataset": val_dataset,
-            "test_dataset": test_dataset
-        }
-    ]
+        train_dataset = BrainTreebankSubjectTrialBenchmarkDataset(
+            test_subject, donors[0], max_samples=max_samples, **options
+        )
+    return [dict(target, train_dataset=train_dataset)]
 
 
 def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype=torch.float32,
                           lite=True, nano=False,
-                          
+
                           # Dataset parameters
                           binary_tasks=True,
                           output_indices=False, # if True, the dataset will return the window indices instead of the neural data
                           output_dict=True, # if True, the dataset will return a dictionary with the window indices and the neural data
-                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE), 
+                          start_neural_data_before_word_onset=int(START_NEURAL_DATA_BEFORE_WORD_ONSET * SAMPLING_RATE),
                           end_neural_data_after_word_onset=int(END_NEURAL_DATA_AFTER_WORD_ONSET * SAMPLING_RATE),
                           max_samples=None):
     """Generate train/test splits for Within Session evaluation.
 
-    This function performs k-fold cross validation on data from a single subject and movie.
-    
+    This function creates two recording-time folds for a single subject and movie.
+    Neural and brightness label windows must fit inside a block before balancing.
+    Empty splits retain their fold IDs.
 
     Args:
         test_subject (Subject): Subject object containing brain recording data
@@ -197,59 +170,85 @@ def generate_splits_within_session(test_subject, test_trial_id, eval_name, dtype
         # Dataset parameters
         output_indices (bool, optional): Whether to output the indices of the neural data. Defaults to False.
         output_dict (bool, optional): Whether to output the dataset as a dictionary with the window indices and the neural data. Defaults to True.
-        start_neural_data_before_word_onset (int, optional): Number of seconds before the word onset to start the neural data. Defaults to START_NEURAL_DATA_BEFORE_WORD_ONSET.
-        end_neural_data_after_word_onset (int, optional): Number of seconds after the word onset to end the neural data. Defaults to END_NEURAL_DATA_AFTER_WORD_ONSET.
-        max_samples (int, optional): the maximum number of samples to include in the dataset (defaults to None, which means default limits: none for Neuroprobe-Full, 3500 for Neuroprobe-Lite, 1000 for Neuroprobe-Nano)
+        start_neural_data_before_word_onset (int, optional): Number of samples before word onset.
+        end_neural_data_after_word_onset (int, optional): Number of samples after word onset.
+        max_samples (int, optional): Total per-fold budget, divided across train/val/test. Defaults to tier limits: none for Full, 3500 for Lite, 1000 for Nano.
 
     Returns:
         list: A list of dictionaries, each containing:
             - train_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Training dataset
             - val_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Validation dataset
             - test_dataset (BrainTreebankSubjectTrialBenchmarkDataset): Test dataset
+            - temporal_split (dict): Protocol, block bounds in sample indices, settings and class counts
     """
+    return _recording_folds(
+        test_subject, test_trial_id, target_only=False, max_samples=max_samples,
+        dtype=dtype, eval_name=eval_name, lite=lite, nano=nano,
+        binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict,
+        start_neural_data_before_word_onset=start_neural_data_before_word_onset,
+        end_neural_data_after_word_onset=end_neural_data_after_word_onset,
+    )
 
-    train_datasets = []
-    test_datasets = []
-    val_datasets = []
 
-    dataset = BrainTreebankSubjectTrialBenchmarkDataset(test_subject, test_trial_id, dtype=dtype, eval_name=eval_name, 
-                                                        binary_tasks=binary_tasks, output_indices=output_indices, output_dict=output_dict, start_neural_data_before_word_onset=start_neural_data_before_word_onset, end_neural_data_after_word_onset=end_neural_data_after_word_onset,
-                                                        lite=lite, nano=nano, max_samples=max_samples)
-    
-    k_folds = NEUROPROBE_LITE_N_FOLDS if not nano else NEUROPROBE_NANO_N_FOLDS
-    kf = KFold(n_splits=k_folds, shuffle=False)  # shuffle=False is important to avoid correlated train/test splits!
-    
-    for fold, (train_idx, test_idx) in enumerate(kf.split(dataset)):
-        # Skip empty splits
-        if len(test_idx) == 0 or len(train_idx) == 0:
-            continue
-        
-        train_dataset = Subset(dataset, train_idx)
-        train_datasets.append(train_dataset)
-        test_dataset = Subset(dataset, test_idx)
-        
-        # Further split the test dataset into val and test datasets
-        test_size = len(test_dataset)
-        val_size = test_size // 2
-        val_indices = list(range(val_size))
-        test_indices = list(range(val_size, test_size))
-        val_dataset = Subset(test_dataset, val_indices)
-        test_dataset = Subset(test_dataset, test_indices)
-        # copy the electrode coordinates and labels from the test dataset to the val and test datasets
-        val_dataset.electrode_coordinates = dataset.electrode_coordinates
-        val_dataset.electrode_labels = dataset.electrode_labels
-        test_dataset.electrode_coordinates = dataset.electrode_coordinates
-        test_dataset.electrode_labels = dataset.electrode_labels
-        test_datasets.append(test_dataset)
-        val_datasets.append(val_dataset)
-
-    return [
-        {
-            "train_dataset": train_dataset, 
-            "val_dataset": val_dataset, 
-            "test_dataset": test_dataset
-        } for train_dataset, val_dataset, test_dataset in zip(train_datasets, val_datasets, test_datasets)
-    ]
+def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
+                     lite, nano,
+                     start_neural_data_before_word_onset, end_neural_data_after_word_onset,
+                     **dataset_options):
+    """Select complete target windows before any tier cap or balancing."""
+    if max_samples is not None and (isinstance(max_samples, bool) or not isinstance(max_samples, (int, np.integer)) or max_samples < 1):
+        raise ValueError("max_samples must be a positive integer or None")
+    for name, value in (("start_neural_data_before_word_onset", start_neural_data_before_word_onset),
+                        ("end_neural_data_after_word_onset", end_neural_data_after_word_onset)):
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
+            raise ValueError(f"{name} must be a nonnegative integer sample count")
+    if start_neural_data_before_word_onset + end_neural_data_after_word_onset == 0:
+        raise ValueError("The target window must contain at least one sample")
+    dataset = BrainTreebankSubjectTrialBenchmarkDataset(
+        test_subject, test_trial_id, **dataset_options,
+        start_neural_data_before_word_onset=start_neural_data_before_word_onset,
+        end_neural_data_after_word_onset=end_neural_data_after_word_onset,
+        lite=lite, nano=nano, defer_selection=True,
+    )
+    budget = NEUROPROBE_NANO_MAX_SAMPLES if nano else NEUROPROBE_LITE_MAX_SAMPLES if lite else None
+    if budget is not None:
+        # Retain the historical tier's attainable total cap, without discarding
+        # candidates before they have been assigned to a temporal block.
+        budget = min(budget, dataset.n_classes * min(len(indices) for indices in dataset.label_indices.values()))
+    if max_samples is not None:
+        budget = max_samples if budget is None else min(budget, max_samples)
+    starts, ends, labels = dataset.get_window_bounds()
+    label_bounds = None
+    if dataset.eval_name == "delta_frame_brightness":
+        # The ±0.5 s fit snaps to the nearest frame. Across the bundled movies
+        # the furthest frame edge is 0.521355 s from the annotated onset.
+        rate = 1024 if (test_subject.subject_id, test_trial_id) == (9, 0) else SAMPLING_RATE
+        radius = int(np.ceil(0.522 * rate))
+        onsets = starts + start_neural_data_before_word_onset
+        label_bounds = (onsets - radius, onsets + radius)
+    recording_n_samples = test_subject.get_trial_n_samples(test_trial_id)
+    if dataset.cache_window_to is not None:
+        # The full candidate pool can include edge-crossing targets which the
+        # selector drops; never extend the waveform cache beyond the recording.
+        dataset.cache_window_to = min(dataset.cache_window_to, recording_n_samples)
+    # A missing class has no balanced budget; pass uncapped and let the selector
+    # retain empty splits with explicit class counts rather than raising here.
+    folds = temporal_fold_indices(
+        starts, ends, labels, recording_n_samples=recording_n_samples,
+        sampling_rate=SAMPLING_RATE, n_classes=dataset.n_classes,
+        max_samples=budget if budget else None, target_only=target_only,
+        label_bounds=label_bounds,
+    )
+    result = []
+    for fold in folds:
+        output = {"temporal_split": fold["temporal_split"]}
+        for split, indices in fold["indices"].items():
+            subset = Subset(dataset, indices)
+            subset.electrode_coordinates = dataset.electrode_coordinates
+            subset.electrode_labels = dataset.electrode_labels
+            subset.temporal_block_samples = tuple(fold["temporal_split"]["blocks_samples"][split])
+            output[f"{split}_dataset"] = subset
+        result.append(output)
+    return result
 
 # For backwards compatibility
 generate_splits_DS_DM = generate_splits_cross_subject
