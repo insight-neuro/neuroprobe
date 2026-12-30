@@ -1,0 +1,232 @@
+{
+  "model_name": "GLIS-GNN (ST-GCN, Functional Graph)",
+  "author": "Eli Gross",
+  "organization": "Columbia University",
+  "organization_url": "https://columbia.edu",
+  "neuroprobe_rerun": true,
+  "description": "Neuroprobe Lite rerun of GLIS-GNN (ST-GCN, Functional Graph). Original v0.1 submission by Eli Gross. Validated against dev13 Lite inputs.",
+  "timestamp": 1776204897.570018,
+  "rerun_timestamp": 1798580053,
+  "neuroprobe_version": "0.2.0.dev11",
+  "source_commit": "0852f5a8671f6764bde5fbb5e2c9af6f2527ba22",
+  "verified_against": "a74ff46b41ae804681bea19a8867655ad5b962bb",
+  "original_submission": "GLIS_GNN_Eli_Gross_14_04_2026",
+  "evaluation_results": {
+    "btbank10_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5347569500809032,
+              "test_accuracy": 0.5354691075514875
+            },
+            {
+              "test_roc_auc": 0.5530740591404888,
+              "test_accuracy": 0.505720823798627
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5109232388502847,
+              "test_accuracy": 0.5
+            },
+            {
+              "test_roc_auc": 0.47148751891668284,
+              "test_accuracy": 0.4977116704805492
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.4558279092418141,
+              "test_accuracy": 0.4610983981693364
+            },
+            {
+              "test_roc_auc": 0.5133904505890218,
+              "test_accuracy": 0.5013404825737265
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_2": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.4749536178107606,
+              "test_accuracy": 0.5016233766233766
+            },
+            {
+              "test_roc_auc": 0.558410003717881,
+              "test_accuracy": 0.5125858123569794
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.4892469242599,
+              "test_accuracy": 0.5
+            },
+            {
+              "test_roc_auc": 0.5431640138408305,
+              "test_accuracy": 0.5129411764705882
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_4": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5005611672278338,
+              "test_accuracy": 0.5151515151515151
+            },
+            {
+              "test_roc_auc": 0.580640589569161,
+              "test_accuracy": 0.5357142857142857
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5702810403782813,
+              "test_accuracy": 0.5
+            },
+            {
+              "test_roc_auc": 0.5492043211201818,
+              "test_accuracy": 0.5251716247139588
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5058017725480108,
+              "test_accuracy": 0.49537037037037035
+            },
+            {
+              "test_roc_auc": 0.46071744628709366,
+              "test_accuracy": 0.4874141876430206
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5113325000461797,
+              "test_accuracy": 0.5
+            },
+            {
+              "test_roc_auc": 0.5107338589560008,
+              "test_accuracy": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5011821290366499,
+              "test_accuracy": 0.5
+            },
+            {
+              "test_roc_auc": 0.5012227115395693,
+              "test_accuracy": 0.5205949656750573
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5375833250422843,
+              "test_accuracy": 0.551487414187643
+            },
+            {
+              "test_roc_auc": 0.5342909058538297,
+              "test_accuracy": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5733024731762747,
+              "test_accuracy": 0.551487414187643
+            },
+            {
+              "test_roc_auc": 0.6119998533793443,
+              "test_accuracy": 0.5102974828375286
+            }
+          ]
+        }
+      }
+    }
+  }
+}
