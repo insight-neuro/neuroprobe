@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 import torch
 
-from neuroprobe import BrainTreebankSubject, config, train_test_splits
+from neuroprobe import (
+    BrainTreebankSubject,
+    config,
+    get_matched_test_sets,
+    train_test_splits,
+)
 from neuroprobe.temporal_splits import temporal_fold_indices
 
 
@@ -50,6 +55,9 @@ def test_transfer_reserves_target_for_testing(monkeypatch):
             trial_id=trial,
             sampling_rate=10,
             playback_span=(10, 90),
+            lite=kwargs["lite"],
+            nano=kwargs["nano"],
+            label_indices={0: starts[::2], 1: starts[1::2]},
             n_classes=2,
             brightness_radius=0,
             cache_window_to=None,
@@ -71,6 +79,7 @@ def test_transfer_reserves_target_for_testing(monkeypatch):
     (subject,) = train_test_splits.generate_splits_cross_subject(
         subjects, 1, 1, "speech"
     )
+    within = train_test_splits.generate_splits_within_session(subjects[1], 1, "speech")
     for fold, source in [(session, (1, 2)), (subject, (2, 0))]:
         for split, recording, bounds in [
             ("train", source, (10, 70)),
@@ -80,6 +89,19 @@ def test_transfer_reserves_target_for_testing(monkeypatch):
             subset = fold[split + "_dataset"]
             assert (subset.dataset.subject_id, subset.dataset.trial_id) == recording
             np.testing.assert_array_equal(subset.indices, np.arange(*bounds))
+
+        for matched, reference in zip(get_matched_test_sets(fold), within):
+            assert matched.dataset is fold["test_dataset"].dataset
+            np.testing.assert_array_equal(
+                matched.indices, reference["test_dataset"].indices
+            )
+
+    (capped,) = train_test_splits.generate_splits_cross_session(
+        subjects[1], 1, "speech", max_samples=32
+    )
+    assert [len(test) for test in get_matched_test_sets(capped)] == [8, 8]
+    with pytest.raises(ValueError, match="cross-session"):
+        get_matched_test_sets(within[0])
 
 
 def test_native_clock_and_channel_order():

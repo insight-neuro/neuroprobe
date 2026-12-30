@@ -12,6 +12,7 @@
 - Moved validation to the training recording for cross-session and cross-subject evaluation. [#41](https://github.com/insight-neuro/neuroprobe/pull/41)
 - Changed the default electrode coordinates from cortical to MNI152. [#42](https://github.com/insight-neuro/neuroprobe/pull/42)
 - Corrected the sampling rate for subject 9 to 1,024 Hz. [#43](https://github.com/insight-neuro/neuroprobe/pull/43)
+- Added `get_matched_test_sets` to compare cross-session and cross-subject models on the same test examples as within-session models.
 
 ## 0.1.8
 
