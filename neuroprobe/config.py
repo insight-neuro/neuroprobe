@@ -3,18 +3,33 @@
 ##########################
 
 import os
+from typing import Optional as _Optional
 
 # It is recommended that all the paths are absolute!
 # Feel free to change this setting to your own directory.
-ROOT_DIR = os.environ['ROOT_DIR_BRAINTREEBANK'] # Root directory for the braintreebank data. Recommended to use the absolute path.
+ROOT_DIR = os.environ.get("ROOT_DIR_BRAINTREEBANK")
+
+
+def _require_root(root: _Optional[str]) -> str:
+    """Permit imports without data and configuration after import in notebooks."""
+    if root is None:
+        root = os.environ.get("ROOT_DIR_BRAINTREEBANK")
+    if root is None:
+        raise RuntimeError(
+            "Set ROOT_DIR_BRAINTREEBANK to the Brain Treebank data directory "
+            "before loading a subject or dataset."
+        )
+    return root
+
 
 # This comes together with the neuroprobe package
 SAVE_SUBJECT_TRIAL_DF_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "braintreebank_features_time_alignment")
 PITCH_VOLUME_FEATURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pitch_volume_features")
 MNI_COORDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mni_coords")
 
-# Disable file locking for HDF5 files. This is helpful for parallel processing.
-os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE" 
+# Keep the historical parallel-reader setting for configured installations.
+if ROOT_DIR is not None:
+    os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 
 ##########################
 # 2. Neuroprobe settings

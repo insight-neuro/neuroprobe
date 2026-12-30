@@ -1,12 +1,10 @@
 """CPU-only checks using synthetic windows and packaged coordinates."""
 
-import os
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import torch
-
-os.environ.setdefault("ROOT_DIR_BRAINTREEBANK", "/tmp")
 
 from neuroprobe import BrainTreebankSubject, config, train_test_splits
 from neuroprobe.temporal_splits import temporal_fold_indices
@@ -98,3 +96,17 @@ def test_native_clock_and_channel_order():
         [[56.00070, -1.35079, -23.12667], [59.17661, -1.08893, -22.95938]],
         atol=1e-5,
     )
+
+
+def test_data_path_required_only_for_access(monkeypatch, tmp_path):
+    from neuroprobe import braintreebank_subject
+
+    monkeypatch.setattr(braintreebank_subject, "ROOT_DIR", None)
+    monkeypatch.delenv("ROOT_DIR_BRAINTREEBANK", raising=False)
+    with pytest.raises(RuntimeError, match="ROOT_DIR_BRAINTREEBANK"):
+        BrainTreebankSubject(1)
+
+    monkeypatch.setenv("ROOT_DIR_BRAINTREEBANK", str(tmp_path))
+    with pytest.raises(FileNotFoundError) as error:
+        BrainTreebankSubject(1)
+    assert error.value.filename == str(tmp_path / "localization/sub_1/depth-wm.csv")

@@ -7,7 +7,21 @@ import pandas as pd
 import numpy as np
 import torch
 
-from .config import *
+from .config import (
+    MNI_COORDS_DIR, NEUROPROBE_LITE_ELECTRODES, ROOT_DIR, _require_root,
+    # Keep configuration names exposed by earlier versions of this module.
+    BRAINTREEBANK_SUBJECT_TRIAL_MOVIE_NAME_MAPPING, DS_DM_TRAIN_SUBJECT_ID, DS_DM_TRAIN_TRIAL_ID,
+    END_NEURAL_DATA_AFTER_WORD_ONSET, NEURAL_DATA_NONVERBAL_WINDOW_OVERLAP,
+    NEURAL_DATA_NONVERBAL_WINDOW_PADDING_TIME, NEUROPROBE_ELECTRODES,
+    NEUROPROBE_FULL_SUBJECT_TRIALS, NEUROPROBE_GLOBAL_RANDOM_SEED,
+    NEUROPROBE_LITE_CROSS_SUBJECT_PAIRS, NEUROPROBE_LITE_MAX_SAMPLES, NEUROPROBE_LITE_N_FOLDS,
+    NEUROPROBE_LITE_SUBJECT_TRIALS, NEUROPROBE_LONGEST_TRIALS_FOR_SUBJECT,
+    NEUROPROBE_MAX_SAMPLES, NEUROPROBE_NANO_ELECTRODES, NEUROPROBE_NANO_MAX_SAMPLES,
+    NEUROPROBE_NANO_N_FOLDS, NEUROPROBE_NANO_SUBJECT_TRIALS, NEUROPROBE_N_FOLDS,
+    NEUROPROBE_SUBJECT_TRIALS, NEUROPROBE_TASKS, NEUROPROBE_TASKS_MAPPING,
+    PITCH_VOLUME_FEATURES_DIR, SAMPLING_RATE, SAVE_SUBJECT_TRIAL_DF_DIR,
+    START_NEURAL_DATA_BEFORE_WORD_ONSET, get_sampling_rate,
+)
 
 class BrainTreebankSubject:
     """ 
@@ -58,19 +72,19 @@ class BrainTreebankSubject:
         return len(self.electrode_labels)
     def _load_localization_data(self) -> pd.DataFrame:
         """Load localization data for this electrode's subject from depth-wm.csv"""
-        loc_file = os.path.join(ROOT_DIR, f'localization/sub_{self.subject_id}/depth-wm.csv')
+        loc_file = os.path.join(_require_root(ROOT_DIR), f'localization/sub_{self.subject_id}/depth-wm.csv')
         df = pd.read_csv(loc_file)
         df['Electrode'] = df['Electrode'].apply(self._clean_electrode_label)
         return df
     def _get_all_electrode_names(self) -> List[str]:
-        electrode_labels_file = os.path.join(ROOT_DIR, f'electrode_labels/sub_{self.subject_id}/electrode_labels.json')
+        electrode_labels_file = os.path.join(_require_root(ROOT_DIR), f'electrode_labels/sub_{self.subject_id}/electrode_labels.json')
         electrode_labels = json.load(open(electrode_labels_file))
         electrode_labels = [self._clean_electrode_label(e) for e in electrode_labels]
         return electrode_labels
     def _clean_electrode_label(self, electrode_label: str) -> str:
         return electrode_label.replace('*', '').replace('#', '')
     def _get_corrupted_electrodes(self) -> List[str]:
-        corrupted_electrodes_file = os.path.join(ROOT_DIR, "corrupted_elec.json")
+        corrupted_electrodes_file = os.path.join(_require_root(ROOT_DIR), "corrupted_elec.json")
         corrupted_electrodes = json.load(open(corrupted_electrodes_file))
         corrupted_electrodes = [self._clean_electrode_label(e) for e in corrupted_electrodes[f'sub_{self.subject_id}']]
 
@@ -114,7 +128,7 @@ class BrainTreebankSubject:
             if offset <= start and end <= offset + self.neural_data_cache[trial_id].shape[1]:
                 return
 
-        neural_data_file = os.path.join(ROOT_DIR, f'sub_{self.subject_id}_trial{trial_id:03}.h5')
+        neural_data_file = os.path.join(_require_root(ROOT_DIR), f'sub_{self.subject_id}_trial{trial_id:03}.h5')
         with h5py.File(neural_data_file, 'r') as f:
             data = torch.empty((len(self.electrode_labels), end - start), dtype=self.dtype)
             for electrode_label, electrode_id in self.electrode_ids.items():
@@ -171,13 +185,13 @@ class BrainTreebankSubject:
     def open_neural_data_file(self, trial_id: int) -> None:
         assert not self.cache, "Cache is enabled; Use cache_neural_data() instead."
         if trial_id in self.h5_files: return
-        neural_data_file = os.path.join(ROOT_DIR, f'sub_{self.subject_id}_trial{trial_id:03}.h5')
+        neural_data_file = os.path.join(_require_root(ROOT_DIR), f'sub_{self.subject_id}_trial{trial_id:03}.h5')
         self.h5_files[trial_id] = h5py.File(neural_data_file, 'r')
         self.electrode_data_length[trial_id] = self.h5_files[trial_id]['data'][self.h5_neural_data_keys[self.electrode_labels[0]]].shape[0]
     def get_trial_n_samples(self, trial_id: int) -> int:
         """Read the recording length from H5 metadata, without caching waveform data."""
         if trial_id not in self.electrode_data_length:
-            neural_data_file = os.path.join(ROOT_DIR, f'sub_{self.subject_id}_trial{trial_id:03}.h5')
+            neural_data_file = os.path.join(_require_root(ROOT_DIR), f'sub_{self.subject_id}_trial{trial_id:03}.h5')
             with h5py.File(neural_data_file, 'r') as handle:
                 key = self.h5_neural_data_keys[self.electrode_labels[0]]
                 self.electrode_data_length[trial_id] = handle['data'][key].shape[0]
@@ -209,7 +223,7 @@ class BrainTreebankSubject:
             Returns:
                 coordinates: (n_electrodes, 3) tensor of STANDARDIZED BRAIN ATLAS CORTICAL PROJECTION OF THE coordinates (X, Y, Z) in mm
         """
-        loc_file = os.path.join(ROOT_DIR, f'localization/elec_coords_full.csv')
+        loc_file = os.path.join(_require_root(ROOT_DIR), f'localization/elec_coords_full.csv')
         df = pd.read_csv(loc_file)
 
         # Remove asterisks from electrode names in the dataframe
