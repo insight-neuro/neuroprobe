@@ -9,7 +9,7 @@ import torch
 from neuroprobe import (
     BrainTreebankSubject,
     config,
-    get_matched_test_sets,
+    get_within_session_matched_test_sets,
     train_test_splits,
 )
 from neuroprobe.temporal_splits import temporal_fold_indices
@@ -90,7 +90,9 @@ def test_transfer_reserves_target_for_testing(monkeypatch):
             assert (subset.dataset.subject_id, subset.dataset.trial_id) == recording
             np.testing.assert_array_equal(subset.indices, np.arange(*bounds))
 
-        for matched, reference in zip(get_matched_test_sets(fold), within):
+        for matched, reference in zip(
+            get_within_session_matched_test_sets(fold), within
+        ):
             assert matched.dataset is fold["test_dataset"].dataset
             np.testing.assert_array_equal(
                 matched.indices, reference["test_dataset"].indices
@@ -99,9 +101,12 @@ def test_transfer_reserves_target_for_testing(monkeypatch):
     (capped,) = train_test_splits.generate_splits_cross_session(
         subjects[1], 1, "speech", max_samples=32
     )
-    assert [len(test) for test in get_matched_test_sets(capped)] == [8, 8]
+    assert [len(test) for test in get_within_session_matched_test_sets(capped)] == [
+        8,
+        8,
+    ]
     with pytest.raises(ValueError, match="cross-session"):
-        get_matched_test_sets(within[0])
+        get_within_session_matched_test_sets(within[0])
 
 
 def test_native_clock_and_channel_order():

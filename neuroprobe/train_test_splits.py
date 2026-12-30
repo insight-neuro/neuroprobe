@@ -258,7 +258,7 @@ def generate_splits_within_session(
     return cast(List[Fold], folds)
 
 
-def get_matched_test_sets(transfer_fold: Fold) -> Tuple[Subset, Subset]:
+def get_within_session_matched_test_sets(transfer_fold: Fold) -> Tuple[Subset, Subset]:
     """Return the two within-session test sets for a transfer target, in fold order.
 
     Score the same fitted transfer model on each set and average the two AUROCs.
