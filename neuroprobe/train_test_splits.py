@@ -218,11 +218,8 @@ def _recording_folds(test_subject, test_trial_id, *, target_only, max_samples,
         budget = max_samples if budget is None else min(budget, max_samples)
     starts, ends, labels = dataset.get_window_bounds()
     label_bounds = None
-    if dataset.eval_name == "delta_frame_brightness":
-        # The ±0.5 s fit snaps to the nearest frame. Across the bundled movies
-        # the furthest frame edge is 0.521355 s from the annotated onset.
-        rate = 1024 if (test_subject.subject_id, test_trial_id) == (9, 0) else SAMPLING_RATE
-        radius = int(np.ceil(0.522 * rate))
+    radius = dataset.brightness_radius
+    if radius:
         onsets = starts + start_neural_data_before_word_onset
         label_bounds = (onsets - radius, onsets + radius)
     recording_n_samples = test_subject.get_trial_n_samples(test_trial_id)
