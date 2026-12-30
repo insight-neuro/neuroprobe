@@ -1,15 +1,44 @@
-from neuroprobe.braintreebank_subject import BrainTreebankSubject
-import neuroprobe.train_test_splits as neuroprobe_train_test_splits
-import neuroprobe.config as neuroprobe_config
+import argparse
+import gc
+import json
+import os
+import time
+from typing import TYPE_CHECKING, Any, Dict
 
-from sklearn.preprocessing import StandardScaler
+import numpy as np
+import torch
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
-import torch, numpy as np
-import argparse, json, os, time
-import gc  # Add at top with other imports
+from sklearn.preprocessing import StandardScaler
 
-from eval_utils import *
+import neuroprobe.config as neuroprobe_config
+import neuroprobe.train_test_splits as neuroprobe_train_test_splits
+from neuroprobe.braintreebank_subject import BrainTreebankSubject
+
+if TYPE_CHECKING or __package__:
+    from .eval_utils import (
+        CNNClassifier,
+        MLPClassifier,
+        TransformerClassifier,
+        get_region_labels,
+        log,
+        model_name_from_classifier_type,
+        prepare_fold_examples,
+        subset_electrodes,
+        temporal_result_suffix,
+    )
+else:
+    from eval_utils import (
+        CNNClassifier,
+        MLPClassifier,
+        TransformerClassifier,
+        get_region_labels,
+        log,
+        model_name_from_classifier_type,
+        prepare_fold_examples,
+        subset_electrodes,
+        temporal_result_suffix,
+    )
 
 
 preprocess_options = [
@@ -77,7 +106,7 @@ def main() -> None:
     binary_tasks = bool(args.binary_tasks)
 
     preprocess_type = getattr(args, 'preprocess.type')
-    preprocess_parameters = {
+    preprocess_parameters: Dict[str, Any] = {
         "type": preprocess_type,
         "stft": {
             "nperseg": getattr(args, 'preprocess.stft.nperseg'),
@@ -103,7 +132,7 @@ def main() -> None:
     bins_start_before_word_onset_seconds = 0.5 if not only_1second else 0
     bins_end_after_word_onset_seconds = 1.5 if not only_1second else 1
     native_rate = neuroprobe_config.get_sampling_rate(subject_id, trial_id)
-    split_options = dict(
+    split_options: Dict[str, Any] = dict(
         dtype=torch.float32, output_indices=False, output_dict=False,
         start_neural_data_before_word_onset=int(bins_start_before_word_onset_seconds * native_rate),
         end_neural_data_after_word_onset=int(bins_end_after_word_onset_seconds * native_rate),
@@ -168,7 +197,7 @@ def main() -> None:
                 log(f"Subject loaded in {subject_load_time:.2f} seconds", priority=0)
             neural_data_loaded = True
 
-        results_population = {
+        results_population: Dict[str, Any] = {
             "time_bins": [],
         }
 
@@ -202,7 +231,7 @@ def main() -> None:
             data_idx_from = int((bin_start+bins_start_before_word_onset_seconds)*neuroprobe_config.SAMPLING_RATE)
             data_idx_to = int((bin_end+bins_start_before_word_onset_seconds)*neuroprobe_config.SAMPLING_RATE)
 
-            bin_results = {
+            bin_results: Dict[str, Any] = {
                 "time_bin_start": float(bin_start),
                 "time_bin_end": float(bin_end),
                 "folds": []
@@ -210,7 +239,7 @@ def main() -> None:
 
             # Loop over all folds
             for fold_idx, fold in enumerate(folds):
-                if "temporal_split" in fold and any(len(fold[f"{split}_dataset"]) == 0 for split in ("train", "val", "test")):
+                if "temporal_split" in fold and any(len(part) == 0 for part in (fold["train_dataset"], fold["val_dataset"], fold["test_dataset"])):
                     bin_results["folds"].append({"fold_idx": fold_idx, "status": "skipped",
                                                   "skip_reason": "insufficient_class_support",
                                                   "temporal_split": fold["temporal_split"]})
@@ -316,7 +345,7 @@ def main() -> None:
                     train_roc = roc_auc_score(y_train_onehot, train_probs)
                     test_roc = roc_auc_score(y_test_onehot, test_probs_filtered)
 
-                fold_result = {
+                fold_result: Dict[str, Any] = {
                     "train_accuracy": float(train_accuracy),
                     "train_roc_auc": float(train_roc),
                     "test_accuracy": float(test_accuracy),
@@ -347,7 +376,7 @@ def main() -> None:
         if verbose:
             log(f"Regression run in {regression_run_time:.2f} seconds", priority=0)
 
-        results = {
+        results: Dict[str, Any] = {
             "model_name": model_name,
             "author": "Andrii Zahorodnii",
             "description": f"Simple {model_name} using all electrodes ({preprocess_type if preprocess_type != 'none' else 'voltage'}).",

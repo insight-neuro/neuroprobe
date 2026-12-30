@@ -1,16 +1,42 @@
-import neuroprobe.config as neuroprobe_config
-from neuroprobe import __version__ as neuroprobe_version
+from __future__ import annotations
 
-from sklearn.metrics import roc_auc_score
-import torch, numpy as np
-import time, psutil
 import math
+import time
+from argparse import Namespace
+from typing import (
+    Any,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    TypeVar,
+    Union,
+    cast,
+)
+
+import numpy as np
+import psutil
+import torch
+from scipy import signal
+from sklearn.metrics import roc_auc_score
+from torch.utils.data import Dataset
+
+import neuroprobe.config as neuroprobe_config
+from neuroprobe import BrainTreebankSubject
+from neuroprobe import __version__ as neuroprobe_version
+from neuroprobe.train_test_splits import Fold
+
+Array = np.ndarray
+Signal = TypeVar("Signal", np.ndarray, torch.Tensor)
 
 verbose = True # print logs
 
 ############## LOGGING ###############
 
-def model_name_from_classifier_type(classifier_type):
+def model_name_from_classifier_type(classifier_type: str) -> str:
     if classifier_type == 'linear':
         return "Logistic Regression"
     elif classifier_type == 'cnn':
@@ -22,7 +48,7 @@ def model_name_from_classifier_type(classifier_type):
     else:
         raise ValueError(f"Invalid classifier type: {classifier_type}")
 
-def log(message, priority=0, indent=0):
+def log(message: object, priority: int = 0, indent: int = 0) -> None:
     max_log_priority = -1 if not verbose else 4
     if priority > max_log_priority: return
 
@@ -33,7 +59,7 @@ def log(message, priority=0, indent=0):
     print(f"[{current_time} gpu {gpu_memory_reserved:04.1f}G ram {ram_usage:05.1f}G] {' '*4*indent}{message}")
 
 
-def temporal_result_suffix(args, start_s, end_s, tier):
+def temporal_result_suffix(args: Namespace, start_s: float, end_s: float, tier: str) -> str:
     # Earlier MLP runs selected checkpoints using test labels.
     selection = "_val" if args.classifier_type == "mlp" else ""
     return (
@@ -44,7 +70,7 @@ def temporal_result_suffix(args, start_s, end_s, tier):
 
 ############## ELECTRODE SUBSET ###############
 
-def subset_electrodes(subject, lite=False, nano=False):
+def subset_electrodes(subject: BrainTreebankSubject, lite: bool = False, nano: bool = False) -> List[str]:
     all_electrode_labels = subject.electrode_labels
     if nano:
         all_electrode_labels = neuroprobe_config.NEUROPROBE_NANO_ELECTRODES[subject.subject_identifier]
@@ -56,13 +82,15 @@ def subset_electrodes(subject, lite=False, nano=False):
 
 ############## DATA PREPROCESSING ###############
 
-from scipy import signal
-import numpy as np
 
-def preprocess_stft(data, sampling_rate=2048, preprocess="stft_abs", 
-                    preprocess_parameters={"stft": {"nperseg": 512, "poverlap": 0.75, "window": "hann", "max_frequency": 150, "min_frequency": 0}}):
-    was_tensor = isinstance(data, torch.Tensor)
-    x = torch.from_numpy(data) if not was_tensor else data
+
+def preprocess_stft(
+    data: Signal,
+    sampling_rate: int = 2048,
+    preprocess: str = "stft_abs",
+    preprocess_parameters: Mapping[str, Any] = {"stft": {"nperseg": 512, "poverlap": 0.75, "window": "hann", "max_frequency": 150, "min_frequency": 0}},
+) -> Signal:
+    x = torch.from_numpy(data) if not isinstance(data, torch.Tensor) else data
 
     if len(x.shape) == 2: # if it is only (n_electrodes, n_samples)
         x = x.unsqueeze(0)
@@ -128,12 +156,11 @@ def preprocess_stft(data, sampling_rate=2048, preprocess="stft_abs",
     # x = x - x.mean(dim=[0, 2], keepdim=True)
     # x = x / (x.std(dim=[0, 2], keepdim=True) + 1e-5)
 
-    return x.numpy() if not was_tensor else x
+    return x.numpy() if not isinstance(data, torch.Tensor) else x
 
-def downsample(data, fs=2048, downsample_rate=200):
+def downsample(data: Signal, fs: int = 2048, downsample_rate: int = 200) -> Signal:
     # Handle both numpy arrays and torch tensors
-    was_tensor = isinstance(data, torch.Tensor)
-    if was_tensor:
+    if isinstance(data, torch.Tensor):
         device = data.device
         data_np = data.cpu().numpy()
     else:
@@ -143,11 +170,11 @@ def downsample(data, fs=2048, downsample_rate=200):
     result = signal.resample_poly(data_np, up=downsample_rate, down=fs, axis=-1)
     
     # Convert back to tensor if input was a tensor
-    if was_tensor:
+    if isinstance(data, torch.Tensor):
         result = torch.from_numpy(result).to(device)
     
     return result
-def remove_line_noise(data, fs=2048, line_freq=60):
+def remove_line_noise(data: Signal, fs: int = 2048, line_freq: int = 60) -> Signal:
     """Remove line noise (60 Hz and harmonics) from neural data.
     
     Args:
@@ -159,8 +186,7 @@ def remove_line_noise(data, fs=2048, line_freq=60):
         numpy.ndarray or torch.Tensor: Filtered data with the same shape as input (same type as input)
     """
     # Handle both numpy arrays and torch tensors
-    was_tensor = isinstance(data, torch.Tensor)
-    if was_tensor:
+    if isinstance(data, torch.Tensor):
         device = data.device
         filtered_data = data.cpu().numpy().copy()
     else:
@@ -192,13 +218,18 @@ def remove_line_noise(data, fs=2048, line_freq=60):
                 filtered_data[i] = signal.filtfilt(b, a, filtered_data[i], axis=1)
     
     # Convert back to tensor if input was a tensor
-    if was_tensor:
+    if isinstance(data, torch.Tensor):
         # filtfilt can return a reversed-stride view, which Torch cannot wrap.
-        filtered_data = torch.from_numpy(np.ascontiguousarray(filtered_data)).to(device)
+        return torch.from_numpy(np.ascontiguousarray(filtered_data)).to(device)
     
-    return filtered_data
+    else:
+        return filtered_data
 
-def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_non_laplacian=True):
+def laplacian_rereference_neural_data(
+    electrode_data: Signal,
+    electrode_labels: Sequence[str],
+    remove_non_laplacian: bool = True,
+) -> Tuple[Signal, Sequence[str], List[int]]:
     """
     Rereference the neural data using the laplacian method (subtract the mean of the neighbors, as determined by the electrode labels)
     inputs:
@@ -209,12 +240,14 @@ def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_n
         rereferenced_data: torch tensor of shape (batch_size, n_electrodes_rereferenced, n_samples) or (n_electrodes_rereferenced, n_samples)
         rereferenced_labels: list of electrode labels of length n_electrodes_rereferenced (n_electrodes_rereferenced could be different from n_electrodes if remove_non_laplacian is True)
     """
-    def get_all_laplacian_electrodes(electrode_labels):
+    def get_all_laplacian_electrodes(
+        electrode_labels: Sequence[str],
+    ) -> Tuple[List[str], Dict[str, List[str]]]:
         """
             Get all laplacian electrodes for a given subject. This function is originally from
             https://github.com/czlwang/BrainBERT repository (Wang et al., 2023)
         """
-        def stem_electrode_name(name):
+        def stem_electrode_name(name: str) -> Tuple[str, int]:
             #names look like 'O1aIb4', 'O1aIb5', 'O1aIb6', 'O1aIb7'
             #names look like 'T1b2
             found_stem_end = False
@@ -227,10 +260,10 @@ def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_n
                 else:
                     num.append(c)
             return ''.join(reversed(stem)), int(''.join(reversed(num)))
-        def has_neighbors(stem, stems):
+        def has_neighbors(stem: Tuple[str, int], stems: Sequence[Tuple[str, int]]) -> bool:
             (x,y) = stem
             return ((x,y+1) in stems) or ((x,y-1) in stems)
-        def get_neighbors(stem, stems):
+        def get_neighbors(stem: Tuple[str, int], stems: Sequence[Tuple[str, int]]) -> List[str]:
             (x,y) = stem
             return [f'{x}{y}' for (x,y) in [(x,y+1), (x,y-1)] if (x, y) in stems]
         stems = [stem_electrode_name(e) for e in electrode_labels]
@@ -240,12 +273,11 @@ def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_n
         return electrodes, neighbors
 
     # Handle both numpy arrays and torch tensors
-    was_tensor = isinstance(electrode_data, torch.Tensor)
 
     batch_unsqueeze = False
     if len(electrode_data.shape) == 2:
         batch_unsqueeze = True
-        if was_tensor:
+        if isinstance(electrode_data, torch.Tensor):
             electrode_data = electrode_data.unsqueeze(0)
         else:
             electrode_data = electrode_data[np.newaxis, :, :]
@@ -255,7 +287,7 @@ def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_n
 
     batch_size, n_electrodes, n_samples = electrode_data.shape
     rereferenced_n_electrodes = len(laplacian_electrodes) if remove_non_laplacian else n_electrodes
-    if was_tensor:
+    if isinstance(electrode_data, torch.Tensor):
         rereferenced_data = torch.zeros((batch_size, rereferenced_n_electrodes, n_samples), dtype=electrode_data.dtype, device=electrode_data.device)
     else:
         rereferenced_data = np.zeros((batch_size, rereferenced_n_electrodes, n_samples), dtype=electrode_data.dtype)
@@ -264,7 +296,7 @@ def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_n
     original_electrode_indices = []
     for original_electrode_index, electrode_label in enumerate(electrode_labels):
         if electrode_label in laplacian_electrodes:
-            rereferenced_data[:, electrode_i] = electrode_data[:, electrode_i] - electrode_data[:, laplacian_neighbor_indices[electrode_label]].mean(axis=1)
+            rereferenced_data[:, electrode_i] = electrode_data[:, electrode_i] - electrode_data[:, laplacian_neighbor_indices[electrode_label]].mean(1)
             original_electrode_indices.append(original_electrode_index)
             electrode_i += 1
         else:
@@ -276,14 +308,19 @@ def laplacian_rereference_neural_data(electrode_data, electrode_labels, remove_n
                 electrode_i += 1
                 
     if batch_unsqueeze:
-        if was_tensor:
+        if isinstance(electrode_data, torch.Tensor):
             rereferenced_data = rereferenced_data.squeeze(0)
         else:
             rereferenced_data = rereferenced_data.squeeze(0)
 
     return rereferenced_data, laplacian_electrodes if remove_non_laplacian else electrode_labels, original_electrode_indices
 
-def preprocess_data(data, electrode_labels, preprocess, preprocess_parameters):
+def preprocess_data(
+    data: Signal,
+    electrode_labels: Sequence[str],
+    preprocess: str,
+    preprocess_parameters: Mapping[str, Any],
+) -> Signal:
     for preprocess_option in preprocess.split('-'):
         if preprocess_option.lower() in ['stft_absangle', 'stft_realimag', 'stft_abs']:
             data = preprocess_stft(data, preprocess=preprocess_option, preprocess_parameters=preprocess_parameters)
@@ -299,14 +336,27 @@ def preprocess_data(data, electrode_labels, preprocess, preprocess_parameters):
 
 
 
-def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, preprocess_parameters,
-                          *, include_validation, electrode=None, regions=None):
+def prepare_fold_examples(
+    fold: Fold,
+    train_labels: Sequence[str],
+    target_labels: Sequence[str],
+    sample_slice: slice,
+    preprocess_parameters: Mapping[str, Any],
+    *,
+    include_validation: bool,
+    electrode: Optional[str] = None,
+    regions: Optional[Tuple[Array, Array]] = None,
+) -> Tuple[Array, Array, Array, Array]:
     """Return training rows and held-out rows (test first, then optional validation)."""
     timing = fold.get("temporal_split", {"sampling_rate": neuroprobe_config.SAMPLING_RATE})
     target_rate = int(timing["sampling_rate"])
     source_rate = int(timing.get("sources", [timing])[0]["sampling_rate"])
 
-    def prepare(dataset, electrode_labels, rate):
+    def prepare(
+        dataset: Dataset[Tuple[torch.Tensor, int]],
+        electrode_labels: Sequence[str],
+        rate: int,
+    ) -> Tuple[Array, Array]:
         # Slice at the native rate before resampling so filters never see adjacent bins.
         model_rate = neuroprobe_config.SAMPLING_RATE
         native_slice = sample_slice
@@ -314,7 +364,8 @@ def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, prepr
             native_slice = slice(sample_slice.start * rate // model_rate, sample_slice.stop * rate // model_rate)
         features, labels = [], []
         index = electrode_labels.index(electrode) if electrode is not None else None
-        for signal, label in dataset:
+        # Map-style datasets iterate via __getitem__ without defining __iter__.
+        for signal, label in cast(Iterable[Tuple[torch.Tensor, int]], dataset):
             # Filter each eligible window independently, never a joined time series.
             window = signal[:, native_slice].unsqueeze(0)
             if rate != model_rate:
@@ -327,7 +378,7 @@ def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, prepr
         return np.concatenate(features, axis=0), np.asarray(labels)
 
     if regions is None:
-        heldout = fold["test_dataset"]
+        heldout: Dataset = fold["test_dataset"]
         if include_validation:
             heldout = torch.utils.data.ConcatDataset([heldout, fold["val_dataset"]])
         return prepare(fold["train_dataset"], train_labels, source_rate) + prepare(heldout, target_labels, target_rate)
@@ -350,7 +401,13 @@ def prepare_fold_examples(fold, train_labels, target_labels, sample_slice, prepr
 ############## CLASSIFICATION ###############
 
 
-def _validation_split(X, y, X_val, y_val, val_size):
+def _validation_split(
+    X: torch.Tensor,
+    y: torch.Tensor,
+    X_val: Optional[Union[Array, torch.Tensor]],
+    y_val: Optional[Union[Array, torch.Tensor]],
+    val_size: float,
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     if (X_val is None) != (y_val is None):
         raise ValueError("Provide X_val and y_val together")
     if X_val is not None:
@@ -361,8 +418,21 @@ def _validation_split(X, y, X_val, y_val, val_size):
 
 
 class TransformerClassifier:
-    def __init__(self, random_state=42, max_iter=100, batch_size=64, learning_rate=0.001, val_size=0.2, tol=1e-4, patience=10,
-                 d_model=64, nhead=8, dim_feedforward=256, dropout=0.1, num_layers=3):
+    def __init__(
+        self,
+        random_state: int = 42,
+        max_iter: int = 100,
+        batch_size: int = 64,
+        learning_rate: float = 0.001,
+        val_size: float = 0.2,
+        tol: float = 1e-4,
+        patience: int = 10,
+        d_model: int = 64,
+        nhead: int = 8,
+        dim_feedforward: int = 256,
+        dropout: float = 0.1,
+        num_layers: int = 3,
+    ) -> None:
         self.random_state = random_state
         self.max_iter = max_iter
         self.batch_size = batch_size
@@ -371,8 +441,8 @@ class TransformerClassifier:
         self.tol = tol
         self.patience = patience
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-        self.model = None
-        self.classes_ = None
+        self.model: Optional[torch.nn.Module] = None
+        self.classes_: Optional[Array] = None
         self.best_val_auroc = 0.0
         self.d_model = d_model
         self.nhead = nhead
@@ -380,9 +450,18 @@ class TransformerClassifier:
         self.dropout = dropout
         self.num_layers = num_layers
 
-    def _create_model(self, input_shape, n_classes):
+    def _create_model(self, input_shape: Sequence[int], n_classes: int) -> torch.nn.Module:
         class Transformer(torch.nn.Module):
-            def __init__(self, input_shape, n_classes, d_model=64, nhead=8, dim_feedforward=256, dropout=0.1, num_layers=3):
+            def __init__(
+                self,
+                input_shape: Sequence[int],
+                n_classes: int,
+                d_model: int = 64,
+                nhead: int = 8,
+                dim_feedforward: int = 256,
+                dropout: float = 0.1,
+                num_layers: int = 3,
+            ) -> None:
                 super().__init__()
                 self.d_model = d_model
                 self.nhead = nhead
@@ -415,7 +494,7 @@ class TransformerClassifier:
                     self.transformer_encoder = torch.nn.TransformerEncoder(encoder_layer, num_layers=self.num_layers)
                     self.fc = torch.nn.Linear(self.d_model, n_classes)
                 
-            def forward(self, x):
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
                 # Reshape input for transformer
                 if len(x.shape) == 3:  # (batch, channels, time)
                     x = x.transpose(1, 2)  # (batch, time, channels)
@@ -440,7 +519,7 @@ class TransformerClassifier:
                 return x
         
         class PositionalEncoding(torch.nn.Module):
-            def __init__(self, d_model, max_len=5000):
+            def __init__(self, d_model: int, max_len: int = 5000) -> None:
                 super().__init__()
                 pe = torch.zeros(max_len, d_model)
                 position = torch.arange(0, max_len, dtype=torch.float).unsqueeze(1)
@@ -448,14 +527,21 @@ class TransformerClassifier:
                 pe[:, 0::2] = torch.sin(position * div_term)
                 pe[:, 1::2] = torch.cos(position * div_term)
                 pe = pe.unsqueeze(0)
+                self.pe: torch.Tensor
                 self.register_buffer('pe', pe)
 
-            def forward(self, x):
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
                 return x + self.pe[:, :x.size(1)]
         
         return Transformer(input_shape, n_classes, d_model=self.d_model, nhead=self.nhead, dim_feedforward=self.dim_feedforward, dropout=self.dropout, num_layers=self.num_layers)
     
-    def fit(self, X, y, X_val=None, y_val=None):
+    def fit(
+        self,
+        X: Union[Array, torch.Tensor],
+        y: Union[Array, torch.Tensor],
+        X_val: Optional[Union[Array, torch.Tensor]] = None,
+        y_val: Optional[Union[Array, torch.Tensor]] = None,
+    ) -> TransformerClassifier:
         # Convert to torch tensors
         X = torch.FloatTensor(X)
         y = torch.LongTensor(y)
@@ -485,7 +571,7 @@ class TransformerClassifier:
         for epoch in range(self.max_iter):
             self.model.train()
             train_loss = 0.0
-            train_correct = 0
+            train_correct: float = 0
             train_total = 0
             
             for i in range(0, len(X_train), self.batch_size):
@@ -544,34 +630,44 @@ class TransformerClassifier:
                         break
         
         # Load best model
-        self.model.load_state_dict(best_model_state)
+        self.model.load_state_dict(cast(Mapping[str, Any], best_model_state))
         log(f"Training complete. Best validation AUROC: {best_val_auroc:.4f}", priority=3, indent=2)
         return self
     
-    def predict_proba(self, X):
-        self.model.eval()
+    def predict_proba(self, X: Union[Array, torch.Tensor]) -> Array:
+        model = cast(torch.nn.Module, self.model)
+        model.eval()
         all_probs = []
         with torch.no_grad():
             X = torch.FloatTensor(X)
             # Process in batches
             for i in range(0, len(X), self.batch_size):
                 batch_X = X[i:i+self.batch_size].to(self.device)
-                outputs = self.model(batch_X)
+                outputs = model(batch_X)
                 probs = torch.nn.functional.softmax(outputs, dim=1)
                 all_probs.append(probs.cpu().numpy())
         return np.concatenate(all_probs, axis=0)
     
-    def predict(self, X):
+    def predict(self, X: Union[Array, torch.Tensor]) -> Array:
         probs = self.predict_proba(X)
-        return self.classes_[np.argmax(probs, axis=1)]
+        return cast(Array, self.classes_)[np.argmax(probs, axis=1)]
     
-    def score(self, X, y):
+    def score(self, X: Union[Array, torch.Tensor], y: Union[Array, torch.Tensor]) -> float:
         predictions = self.predict(X)
         return np.mean(predictions == y)
 
 
 class CNNClassifier:
-    def __init__(self, random_state=42, max_iter=100, batch_size=128, learning_rate=0.0001, val_size=0.2, tol=1e-4, patience=10):
+    def __init__(
+        self,
+        random_state: int = 42,
+        max_iter: int = 100,
+        batch_size: int = 128,
+        learning_rate: float = 0.0001,
+        val_size: float = 0.2,
+        tol: float = 1e-4,
+        patience: int = 10,
+    ) -> None:
         self.random_state = random_state
         self.max_iter = max_iter
         self.batch_size = batch_size
@@ -580,20 +676,20 @@ class CNNClassifier:
         self.tol = tol
         self.patience = patience
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-        self.model = None
-        self.classes_ = None
+        self.model: Optional[torch.nn.Module] = None
+        self.classes_: Optional[Array] = None
         self.best_val_auroc = 0.0
         
-    def _create_model(self, input_shape, n_classes):
+    def _create_model(self, input_shape: Sequence[int], n_classes: int) -> torch.nn.Module:
         class CNN(torch.nn.Module):
-            def __init__(self, input_shape, n_classes):
+            def __init__(self, input_shape: Sequence[int], n_classes: int) -> None:
                 super().__init__()
                 # Assuming input shape is (channels, time) or (channels, freq, time)
                 if len(input_shape) == 2:
-                    self.conv1 = torch.nn.Conv1d(input_shape[0], 32, kernel_size=3, padding=1)
-                    self.conv2 = torch.nn.Conv1d(32, 64, kernel_size=3, padding=1)
-                    self.conv3 = torch.nn.Conv1d(64, 128, kernel_size=3, padding=1)
-                    self.pool = torch.nn.MaxPool1d(2)
+                    self.conv1: torch.nn.Module = torch.nn.Conv1d(input_shape[0], 32, kernel_size=3, padding=1)
+                    self.conv2: torch.nn.Module = torch.nn.Conv1d(32, 64, kernel_size=3, padding=1)
+                    self.conv3: torch.nn.Module = torch.nn.Conv1d(64, 128, kernel_size=3, padding=1)
+                    self.pool: torch.nn.Module = torch.nn.MaxPool1d(2)
                     self.dropout = torch.nn.Dropout(0.5)
                     
                     # Calculate the size after convolutions and pooling
@@ -617,7 +713,7 @@ class CNNClassifier:
                 
                 self.relu = torch.nn.ReLU()
                 
-            def forward(self, x):
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
                 x = self.relu(self.conv1(x))
                 x = self.pool(x)
                 x = self.relu(self.conv2(x))
@@ -633,7 +729,13 @@ class CNNClassifier:
         
         return CNN(input_shape, n_classes)
     
-    def fit(self, X, y, X_val=None, y_val=None):
+    def fit(
+        self,
+        X: Union[Array, torch.Tensor],
+        y: Union[Array, torch.Tensor],
+        X_val: Optional[Union[Array, torch.Tensor]] = None,
+        y_val: Optional[Union[Array, torch.Tensor]] = None,
+    ) -> CNNClassifier:
         # Convert to torch tensors
         X = torch.FloatTensor(X)
         y = torch.LongTensor(y)
@@ -663,7 +765,7 @@ class CNNClassifier:
         for epoch in range(self.max_iter):
             self.model.train()
             train_loss = 0.0
-            train_correct = 0
+            train_correct: float = 0
             train_total = 0
             
             for i in range(0, len(X_train), self.batch_size):
@@ -722,34 +824,43 @@ class CNNClassifier:
                         break
         
         # Load best model
-        self.model.load_state_dict(best_model_state)
+        self.model.load_state_dict(cast(Mapping[str, Any], best_model_state))
         log(f"Training complete. Best validation AUROC: {best_val_auroc:.4f}", priority=3, indent=2)
         return self
     
-    def predict_proba(self, X):
-        self.model.eval()
+    def predict_proba(self, X: Union[Array, torch.Tensor]) -> Array:
+        model = cast(torch.nn.Module, self.model)
+        model.eval()
         all_probs = []
         with torch.no_grad():
             X = torch.FloatTensor(X)
             # Process in batches
             for i in range(0, len(X), self.batch_size):
                 batch_X = X[i:i+self.batch_size].to(self.device)
-                outputs = self.model(batch_X)
+                outputs = model(batch_X)
                 probs = torch.nn.functional.softmax(outputs, dim=1)
                 all_probs.append(probs.cpu().numpy())
         return np.concatenate(all_probs, axis=0)
     
-    def predict(self, X):
+    def predict(self, X: Union[Array, torch.Tensor]) -> Array:
         probs = self.predict_proba(X)
-        return self.classes_[np.argmax(probs, axis=1)]
+        return cast(Array, self.classes_)[np.argmax(probs, axis=1)]
     
-    def score(self, X, y):
+    def score(self, X: Union[Array, torch.Tensor], y: Union[Array, torch.Tensor]) -> float:
         predictions = self.predict(X)
         return np.mean(predictions == y)
 
 class MLPClassifier:
-    def __init__(self, random_state=42, max_iter=100, batch_size=200, learning_rate=0.00001, hidden_dims=[1024, 1024],
-                 tol=1e-8, patience=100):
+    def __init__(
+        self,
+        random_state: int = 42,
+        max_iter: int = 100,
+        batch_size: int = 200,
+        learning_rate: float = 0.00001,
+        hidden_dims: Sequence[int] = [1024, 1024],
+        tol: float = 1e-8,
+        patience: int = 100,
+    ) -> None:
         """
         MLP Classifier with configurable hidden layers.
         
@@ -766,14 +877,14 @@ class MLPClassifier:
         self.patience = patience
         self.hidden_dims = hidden_dims if hidden_dims is not None else []
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-        self.model = None
-        self.classes_ = None
+        self.model: Optional[torch.nn.Module] = None
+        self.classes_: Optional[Array] = None
         
-    def _create_model(self, input_size, n_classes):
+    def _create_model(self, input_size: int, n_classes: int) -> torch.nn.Module:
         class MLP(torch.nn.Module):
-            def __init__(self, input_size, n_classes, hidden_dims):
+            def __init__(self, input_size: int, n_classes: int, hidden_dims: Sequence[int]) -> None:
                 super().__init__()
-                layers = []
+                layers: List[torch.nn.Module] = []
                 
                 if len(hidden_dims) == 0:
                     # Linear model (logistic regression)
@@ -792,20 +903,26 @@ class MLPClassifier:
                 
                 self.network = torch.nn.Sequential(*layers)
                 
-            def forward(self, x):
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
                 # Flatten all dimensions except batch
                 x = x.view(x.size(0), -1)
                 return self.network(x)
         
         return MLP(input_size, n_classes, self.hidden_dims)
     
-    def score_auroc(self, features, labels):
+    def score_auroc(self, features: Union[Array, torch.Tensor], labels: Union[Array, torch.Tensor]) -> float:
         probabilities = self.predict_proba(features)
-        if len(self.classes_) == 2:
+        if len(cast(Array, self.classes_)) == 2:
             return roc_auc_score(labels, probabilities[:, 1])
         return roc_auc_score(labels, probabilities, multi_class="ovr", average="macro")
 
-    def fit(self, X, y, X_val=None, y_val=None):
+    def fit(
+        self,
+        X: Union[Array, torch.Tensor],
+        y: Union[Array, torch.Tensor],
+        X_val: Optional[Union[Array, torch.Tensor]] = None,
+        y_val: Optional[Union[Array, torch.Tensor]] = None,
+    ) -> MLPClassifier:
         """Fit for the full budget unless a separate validation set is supplied."""
         if (X_val is None) != (y_val is None):
             raise ValueError("Provide X_val and y_val together")
@@ -820,7 +937,7 @@ class MLPClassifier:
         log(f"Training {model_type} on full dataset with {len(X)} samples", priority=3, indent=2)
 
         # Create model - flatten input to get total size
-        input_size = np.prod(X.shape[1:])
+        input_size = cast(int, np.prod(X.shape[1:]))
         self.model = self._create_model(input_size, n_classes)
         self.model = self.model.to(self.device)
 
@@ -856,7 +973,7 @@ class MLPClassifier:
                 log(metrics, priority=3, indent=2)
                 continue
 
-            val_auroc = self.score_auroc(X_val, y_val)
+            val_auroc = self.score_auroc(X_val, cast(Union[Array, torch.Tensor], y_val))
             log(f"{metrics}, Val AUROC: {val_auroc:.4f}", priority=3, indent=2)
 
             # Early stopping based on validation AUROC
@@ -877,38 +994,44 @@ class MLPClassifier:
             log(f"Training complete. Best validation AUROC: {best_val_auroc:.4f}", priority=3, indent=2)
         return self
     
-    def predict_proba(self, X):
-        self.model.eval()
+    def predict_proba(self, X: Union[Array, torch.Tensor]) -> Array:
+        model = cast(torch.nn.Module, self.model)
+        model.eval()
         all_probs = []
         with torch.no_grad():
             X = torch.FloatTensor(X)
             # Process in batches
             for i in range(0, len(X), self.batch_size):
                 batch_X = X[i:i+self.batch_size].to(self.device)
-                outputs = self.model(batch_X)
+                outputs = model(batch_X)
                 probs = torch.nn.functional.softmax(outputs, dim=1)
                 all_probs.append(probs.cpu().numpy())
         return np.concatenate(all_probs, axis=0)
     
-    def predict(self, X):
+    def predict(self, X: Union[Array, torch.Tensor]) -> Array:
         probs = self.predict_proba(X)
-        return self.classes_[np.argmax(probs, axis=1)]
+        return cast(Array, self.classes_)[np.argmax(probs, axis=1)]
     
-    def score(self, X, y):
+    def score(self, X: Union[Array, torch.Tensor], y: Union[Array, torch.Tensor]) -> float:
         predictions = self.predict(X)
         return np.mean(predictions == y)
 
 
 ############## REGION AVERAGING (FOR DS/DM SPLITS) ###############
 
-def get_region_labels(subject):
+def get_region_labels(subject: BrainTreebankSubject) -> Array:
     """
     subject: BrainTreebankSubject
     returns: np.ndarray of shape (n_channels,)
     """
     return subject.get_all_electrode_metadata()['DesikanKilliany'].to_numpy()
 
-def combine_regions(X_train, X_test, regions_train, regions_test):
+def combine_regions(
+    X_train: Array,
+    X_test: Array,
+    regions_train: Array,
+    regions_test: Array,
+) -> Tuple[Array, Array, Array]:
     """
     X_train: np.ndarray of shape (n_samples, n_channels_train, n_timebins, d_model) or (n_samples, n_channels_train, n_timesamples)
     X_test: np.ndarray of shape (n_samples, n_channels_test, n_timebins, d_model) or (n_samples, n_channels_test, n_timesamples)
