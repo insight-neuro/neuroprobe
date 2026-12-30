@@ -45,8 +45,7 @@ h1{
   position:relative;display:inline-flex;border-radius:var(--radius);border:1px solid var(--line);
   background:var(--soft);color:var(--deep);font-family:var(--mono);height:28px
 }
-.release select{width:100%;padding:0 var(--s6) 0 var(--s2);appearance:none}
-.release select:has(option:first-child:checked){width:72px}
+.release select{width:72px;padding:0 var(--s6) 0 var(--s2);appearance:none}
 .release:after{
   content:"";position:absolute;right:var(--s2);top:50%;width:5px;height:5px;
   transform:translate(-1px,-70%) rotate(45deg);border-bottom:1.5px solid;border-right:1.5px solid;pointer-events:none
@@ -121,7 +120,7 @@ table{
   font:inherit;font-variant-numeric:tabular-nums;line-height:14px;
   border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;
   --metadata:calc(var(--rank) + var(--model) + var(--author) + var(--date) + var(--overall));
-  min-width:calc(var(--metadata) + 15 * var(--score-min))
+  min-width:calc(var(--metadata) + var(--tasks,15) * var(--score-min))
 }
 col.rank{width:var(--rank)}
 /* Keep the summary separate. Allocate leftover pixels to the model name. */
@@ -129,7 +128,7 @@ col.overall{width:var(--overall)}
 col.model{width:var(--model)}
 @supports (width:round(down, 100cqw, 1px)){
   col.model{width:auto}
-  col.score{width:max(var(--score-min),round(down, (100cqw - var(--metadata)) / 15, 1px))}
+  col.score{width:max(var(--score-min),round(down, (100cqw - var(--metadata)) / var(--tasks,15), 1px))}
 }
 col.author{width:var(--author)}
 col.date{width:var(--date)}
@@ -179,6 +178,7 @@ td.rank,td.date{color:var(--sub);white-space:nowrap}
 td.model{font-weight:var(--medium);overflow-wrap:anywhere;padding-block:2px}
 td.author{font-weight:var(--medium);overflow-wrap:anywhere;padding-block:2px}
 .author a{color:inherit}
+.author .rerun{white-space:nowrap}
 .author .org{display:block;color:var(--sub);font-size:var(--label);font-weight:var(--regular)}
 td.total,th.total{font-weight:var(--bold)}
 th.total[aria-sort]{box-shadow:none}

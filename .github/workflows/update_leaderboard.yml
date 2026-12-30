@@ -33,6 +33,11 @@ jobs:
       with:
         python-version: '3.14'
     
+    - name: Validate submissions before publishing
+      run: |
+        python -m pip install 'pytest>=9,<10'
+        python -m pytest tests/test_submission_format.py tests/test_website.py -q
+
     - name: Run leaderboard parser
       working-directory: website
       env:
@@ -75,8 +80,7 @@ jobs:
         echo "" >> $GITHUB_STEP_SUMMARY
         
         # Count submissions
-        SUBMISSION_COUNT=$(find leaderboard -maxdepth 1 -type d | wc -l)
-        SUBMISSION_COUNT=$((SUBMISSION_COUNT - 1))  # Subtract 1 for the leaderboard directory itself
+        SUBMISSION_COUNT=$(find leaderboard -name metadata.json -type f | wc -l)
         echo "**Total submissions processed:** $SUBMISSION_COUNT" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         
@@ -93,8 +97,4 @@ jobs:
         
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "**Submission directories:**" >> $GITHUB_STEP_SUMMARY
-        for dir in leaderboard/*/; do
-          if [ -d "$dir" ]; then
-            echo "- $(basename "$dir")" >> $GITHUB_STEP_SUMMARY
-          fi
-        done
+        find leaderboard -name metadata.json -type f -printf '%h\n' | sort | sed 's|^leaderboard/|- |' >> "$GITHUB_STEP_SUMMARY"

@@ -6,9 +6,11 @@ import time
 ### PARSE ARGUMENTS ###
 
 import argparse
-parser = argparse.ArgumentParser(description='Create performance figure for BTBench evaluation')
+parser = argparse.ArgumentParser(description='Export v0.1 leaderboard submissions')
 parser.add_argument('--split_type', type=str, default='CrossSession',
                     help='Split type to use (WithinSession or CrossSession or CrossSubject)')
+parser.add_argument('--neuroprobe-version', required=True,
+                    help='Exact v0.1 package used to evaluate these models, e.g. 0.1.8')
 args = parser.parse_args()
 split_type = args.split_type
 
@@ -213,7 +215,7 @@ def save_leaderboard_results(model, leaderboard_results):
     leaderboard_name = leaderboard_name.replace('__', '_')
     timestamp = int(time.time())
     date_str = time.strftime("%d_%m_%Y", time.localtime(timestamp))
-    model_dir = f"leaderboard_upd/{leaderboard_name}_Andrii_Zahorodnii_{date_str}"
+    model_dir = f"leaderboard_upd/v0.1/{leaderboard_name}_Andrii_Zahorodnii_{date_str}"
     split_dir = f"{model_dir}/{split_type_mapping[split_type]}"
     
     os.makedirs(split_dir, exist_ok=True)
@@ -227,6 +229,7 @@ def save_leaderboard_results(model, leaderboard_results):
     
     # Create metadata.json
     metadata = {
+        "neuroprobe_version": args.neuroprobe_version,
         "model_name": model['name'],
         "description": model['description'],
         "author": model['author'],
@@ -264,4 +267,4 @@ for model in models:
     print(f"Completed processing for {model['name']}\n")
 
 print(f"All models processed successfully for split type: {split_type}")
-print(f"Results saved in leaderboard format under: leaderboard/")
+print(f"Results saved in leaderboard format under: leaderboard_upd/v0.1/")

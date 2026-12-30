@@ -21,7 +21,7 @@
         <div>
             <div class="heading">
                 <h1>Neuroprobe</h1>
-                <label class="release"><select id="release" aria-label="Benchmark version" title="Benchmark version"><option value="current">v0.1</option><option value="next">v1.0 · Coming soon</option></select></label>
+                <label class="release"><select id="release" aria-label="Benchmark version" title="Benchmark version"><option>v0.1</option><option>v0.2</option></select></label>
             </div>
             <p>Benchmark for evaluating decoding capabilities of <strong>iEEG foundation models</strong>.</p>
             <nav class="links" aria-label="Resources">
@@ -1094,9 +1094,40 @@
                 <div class="empty" id="noresults" hidden><p>No matching submissions.</p><button id="clear">Clear search</button></div>
             </div>
         </section>
-        <section class="empty" hidden id="next">
-            <h2>Neuroprobe v1.0</h2><p>Coming soon. Results will appear here when the new benchmark is released.</p><button id="back">View v0.1 results</button>
-        </section>
+        <template id="v02">
+            <table>
+                <thead><tr>
+                    <!-- BEGIN v02_tasks -->
+                    <th class="task" scope="col" data-task="onset" title="Sentence Onset"><span class="full-label">Sentence<br>onset</span><span class="short-label">Sent.<br>onset</span></th>
+                    <th class="task" scope="col" data-task="speech" title="Speech">Speech</th>
+                    <th class="task" scope="col" data-task="word_index" title="Word Position">Word<br>position</th>
+                    <th class="task" scope="col" data-task="word_gap" title="Inter-word Gap"><span class="full-label">Inter-word<br>gap</span><span class="short-label">Word<br>gap</span></th>
+                    <th class="task" scope="col" data-task="gpt2_surprisal" title="GPT-2 Surprisal">GPT-2<br>surprisal</th>
+                    <th class="task" scope="col" data-task="word_head_pos" title="Head Word Position">Head<br>position</th>
+                    <th class="task" scope="col" data-task="word_part_speech" title="Part of Speech">Part of<br>speech</th>
+                    <th class="task end" scope="col" data-task="word_length" title="Word Length">Word<br>length</th>
+                    <th class="task" scope="col" data-task="volume" title="Volume">Volume</th>
+                    <th class="task" scope="col" data-task="delta_volume" title="Delta Volume">Delta<br>volume</th>
+                    <th class="task end" scope="col" data-task="pitch" title="Voice Pitch">Voice<br>pitch</th>
+                    <th class="task" scope="col" data-task="global_flow" title="Global Optical Flow">Global<br>flow</th>
+                    <th class="task" scope="col" data-task="delta_frame_brightness" title="Delta Frame Brightness"><span class="full-label">Delta<br>brightness</span><span class="short-label">Delta<br>bright.</span></th>
+                    <th class="task" scope="col" data-task="face_num" title="Number of Faces">Face<br>count</th>
+                    <!-- END v02_tasks -->
+                </tr></thead>
+                <tbody aria-label="Within-Session">
+                    <!-- BEGIN v02_population_within_session -->
+                    <!-- END v02_population_within_session -->
+                </tbody>
+                <tbody aria-label="Cross-Session">
+                    <!-- BEGIN v02_population_cross_session -->
+                    <!-- END v02_population_cross_session -->
+                </tbody>
+                <tbody aria-label="Cross-Subject">
+                    <!-- BEGIN v02_population_cross_subject -->
+                    <!-- END v02_population_cross_subject -->
+                </tbody>
+            </table>
+        </template>
     </main>
     <footer>
         <details id="paper">

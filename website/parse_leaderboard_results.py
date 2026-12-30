@@ -6,6 +6,7 @@ scores, ranks models, and updates the index.html file with the generated tables.
 """
 
 import json
+import re
 import statistics
 from datetime import datetime, timezone
 from html import escape
@@ -16,7 +17,7 @@ from urllib.parse import urlsplit
 WEBSITE = Path(__file__).resolve().parent
 SPLITS = ("Within-Session", "Cross-Session", "Cross-Subject")
 # Each column is (submission key, full label, line-broken heading, compact heading).
-TASK_GROUPS = (
+COMMON_GROUPS = (
     (
         ("onset", "Sentence Onset", "Sentence<br>onset", "Sent.<br>onset"),
         ("speech", "Speech", "Speech", ""),
@@ -32,24 +33,55 @@ TASK_GROUPS = (
         ("delta_volume", "Delta Volume", "Delta<br>volume", ""),
         ("pitch", "Voice Pitch", "Voice<br>pitch", ""),
     ),
-    (
-        ("global_flow", "Global Optical Flow", "Global<br>flow", ""),
+)
+FLOW = ("global_flow", "Global Optical Flow", "Global<br>flow", "")
+FACES = ("face_num", "Number of Faces", "Face<br>count", "")
+VISION = {
+    "v0.1": (
+        FLOW,
         ("local_flow", "Local Optical Flow", "Local<br>flow", ""),
         ("frame_brightness", "Frame Brightness", "Frame<br>brightness", "Frame<br>bright."),
-        ("face_num", "Number of Faces", "Face<br>count", ""),
+        FACES,
     ),
-)
+    "v0.2": (
+        FLOW,
+        ("delta_frame_brightness", "Delta Frame Brightness", "Delta<br>brightness", "Delta<br>bright."),
+        FACES,
+    ),
+}
 
 
-def task_columns():
-    for group in TASK_GROUPS:
+def find_submissions(root, version):
+    return sorted(d for d in (root / version).glob("*") if d.is_dir())
+
+
+def check_version(metadata, directory):
+    version = directory.parent.name
+    package = metadata.get("neuroprobe_version")
+    if version == "v0.1" and package == "0.1.*":
+        # Only entries published before package tracking can have an unknown patch.
+        history = directory.parent / "historical.txt"
+        if history.is_file() and directory.name in history.read_text(encoding="utf-8").splitlines():
+            return
+    patterns = {
+        "v0.1": r"0\.1\.(?:0|[1-9]\d*)",
+        # Earlier dev builds had different tasks, splits or electrodes.
+        "v0.2": r"0\.2\.(?:0\.dev1[1-4]|0|[1-9]\d*)",
+    }
+    if not isinstance(package, str) or not re.fullmatch(patterns[version], package):
+        raise ValueError(f"{directory}: expected an exact {version} neuroprobe_version, got {package!r}")
+
+
+def task_columns(version):
+    groups = (*COMMON_GROUPS, VISION[version])
+    for group in groups:
         for task in group:
-            end = task == group[-1] and group != TASK_GROUPS[-1]
+            end = task == group[-1] and group != groups[-1]
             yield (*task, " end" if end else "")
 
 
-def task_headers():
-    for key, title, label, compact, boundary in task_columns():
+def task_headers(version):
+    for key, title, label, compact, boundary in task_columns(version):
         if compact:
             label = (
                 f'<span class="full-label">{label}</span>'
@@ -89,6 +121,8 @@ def author_cell(metadata):
             author = anchor
         else:
             org = anchor
+    if metadata.get("neuroprobe_rerun") is True:
+        org += ' <span class="rerun">(Neuroprobe re-run)</span>'
     return f'{author} <span class="org">{org}</span>'
 
 
@@ -171,17 +205,17 @@ class LeaderboardParser:
                 
         return statistics.mean(task_aurocs) if task_aurocs else 0.0
     
-    def load_all_submissions(self) -> List[Dict[str, Any]]:
+    def load_all_submissions(self, version="v0.1") -> List[Dict[str, Any]]:
         """Load all submissions from the leaderboard directory."""
         
         submissions = []
         
-        for submission_dir in sorted(self.leaderboard_dir.iterdir()):
-            if submission_dir.is_dir():
-                submission_data = self.load_submission(submission_dir)
-                if submission_data:
-                    submissions.append(submission_data)
-                    
+        for directory in find_submissions(self.leaderboard_dir, version):
+            submission = self.load_submission(directory)
+            if submission:
+                check_version(submission["metadata"], directory)
+                submissions.append(submission)
+
         return submissions
     
     def rank_submissions(self, submissions: List[Dict[str, Any]], split_type: str) -> List[Dict[str, Any]]:
@@ -201,7 +235,7 @@ class LeaderboardParser:
         
         return valid_submissions
 
-    def rows(self, submissions, split):
+    def rows(self, submissions, split, version):
         for rank, submission in enumerate(self.rank_submissions(submissions, split), 1):
             meta = submission["metadata"]
             scores = submission["results"][split]
@@ -214,26 +248,30 @@ class LeaderboardParser:
                 medal = ("gold", "silver", "bronze")[rank - 1]
                 badge = f'<span class="rank-badge {medal}">{rank}</span>'
             model = escape(meta["model_name"]).replace("_", "_<wbr>")
+            package = meta.get("neuroprobe_version")
+            tooltip = f' title="Neuroprobe {escape(package)}"' if package != "0.1.*" else ""
             yield '<tr class="data">'
             yield f'    <td class="rank">{badge}</td>'
-            yield f'    <td class="model">{model}</td>'
+            yield f'    <td class="model"{tooltip}>{model}</td>'
             yield f'    <td class="author">{author_cell(meta)}</td>'
             yield f'    <td class="date"><time datetime="{date}">{date}</time></td>'
             yield f'    <td class="total">{submission["overall_auroc"]:.3f}</td>'
-            for key, _, _, _, boundary in task_columns():
+            for key, _, _, _, boundary in task_columns(version):
                 value = f'{scores[key]["mean_auroc"]:.3f}' if key in scores else "—"
                 yield f'    <td class="heat{boundary}">{value}</td>'
             yield '</tr>'
 
     def run(self):
         """Replace only generated regions. Keep the static site runnable from disk."""
-        submissions = self.load_all_submissions()
         index = self.website_dir / "index.html"
         page = index.read_text(encoding="utf-8")
-        regions = {"tasks": task_headers()}
-        for split in SPLITS:
-            marker = "population_" + split.lower().replace("-", "_")
-            regions[marker] = self.rows(submissions, split)
+        regions = {}
+        for version, prefix in (("v0.1", ""), ("v0.2", "v02_")):
+            submissions = self.load_all_submissions(version)
+            regions[prefix + "tasks"] = task_headers(version)
+            for split in SPLITS:
+                marker = prefix + "population_" + split.lower().replace("-", "_")
+                regions[marker] = self.rows(submissions, split, version)
 
         for name, lines in regions.items():
             start = f"<!-- BEGIN {name} -->"
