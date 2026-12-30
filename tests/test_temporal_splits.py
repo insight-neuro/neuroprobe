@@ -12,7 +12,7 @@ import torch
 os.environ.setdefault("ROOT_DIR_BRAINTREEBANK", "/tmp")
 
 import neuroprobe.braintreebank_subject as subject_module
-from neuroprobe import BrainTreebankSubjectTrialBenchmarkDataset
+from neuroprobe import BrainTreebankSubjectTrialBenchmarkDataset, __version__
 from neuroprobe.temporal_splits import temporal_fold_indices
 from neuroprobe.train_test_splits import generate_splits_within_session
 
@@ -404,7 +404,7 @@ def test_examples_separate_unversioned_results_and_resume_matching_results(
     monkeypatch.setattr(sys, "argv", arguments)
     runpy.run_path(str(examples / f"{example}.py"), run_name="__main__")
 
-    current = list(tmp_path.glob(f"*_neuroprobe0.2.0_temporal_*{suffix}/{filename}"))
+    current = list(tmp_path.glob(f"*_neuroprobe{__version__}_temporal_*{suffix}/{filename}"))
     assert len(current) == 1
     if single:
         assert (current[0].parent / "electrode_btbank1_1_onset.json").is_file()
