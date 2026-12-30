@@ -67,6 +67,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "pytest",
+    "ruff",
     "beautifulsoup4",
     "requests",
     "jupyter",
@@ -83,3 +85,10 @@ Repository = "https://github.com/azaho/neuroprobe"
 
 [tool.setuptools]
 packages = ["neuroprobe"]
+
+[tool.ruff]
+include = ["neuroprobe/*.py", "tests/test_benchmark.py"]
+
+[tool.ruff.lint]
+# Start with syntax, undefined names and control flow in the existing package.
+select = ["E9", "F63", "F7", "F82"]
