@@ -4,14 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'leaderboard/**'
       - 'website/**'
       - '.github/workflows/publish_pages.yml'
-  # The leaderboard updater pushes with GITHUB_TOKEN, so its commit does not
-  # trigger a second push workflow. Publish once the updater succeeds.
-  workflow_run:
-    workflows: [Update Leaderboard Website]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions: {}
@@ -22,11 +17,7 @@ concurrency:
 
 jobs:
   build:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_repository.full_name == github.repository))
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -36,6 +27,15 @@ jobs:
           ref: main
           persist-credentials: false
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Validate submissions before publishing
+        run: |
+          python -m pip install 'pytest>=9,<10'
+          python -m pytest tests/test_submission_format.py tests/test_website.py -q
+
       - name: Stage the public website for the Pages project URL
         run: |
           mkdir _site
@@ -43,6 +43,13 @@ jobs:
             | tar -x -C _site
           sed -i -E 's@(href|src)="/(styles\.css|script\.js|favicon/|figures/)@\1="./\2@g' _site/index.html
           sed -i 's@"/favicon/@"./@g' _site/favicon/site.webmanifest
+
+      - name: Generate the leaderboard in the Pages artifact
+        run: |
+          python - <<'PY'
+          from website.parse_leaderboard_results import LeaderboardParser
+          LeaderboardParser(website_dir="_site").run()
+          PY
 
       - uses: actions/upload-pages-artifact@v5
         with:
