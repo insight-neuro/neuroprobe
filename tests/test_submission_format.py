@@ -84,6 +84,8 @@ class TestSubmissionFormat:
         optional_fields = {
             'logo_url': str,
             'neuroprobe_rerun': bool,
+            'ranked': bool,
+            'reference_reason': str,
         }
         
         for submission_dir in submission_dirs:
@@ -93,6 +95,8 @@ class TestSubmissionFormat:
                 metadata = json.load(f)
             
             check_version(metadata, submission_dir)
+            if metadata.get('ranked') is False:
+                assert metadata.get('reference_reason', '').strip(), submission_dir.name
 
             # Check required fields
             for field, expected_type in required_fields.items():

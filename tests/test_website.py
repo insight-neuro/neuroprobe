@@ -110,7 +110,7 @@ def test_real_submissions_render_and_regenerate_stably(site):
         for split in SPLITS:
             rows = section.split(f'aria-label="{split}"')[1].split("</tbody>")[0]
             count = sum(1 for path in root.glob("*") if (path / split).is_dir())
-            assert rows.count('class="data"') == count
+            assert rows.count('class="data"') + rows.count('class="data reference"') == count
             assert rows.count('class="heat') == count * tasks
     parser.run()
     assert site.read_text() == page
