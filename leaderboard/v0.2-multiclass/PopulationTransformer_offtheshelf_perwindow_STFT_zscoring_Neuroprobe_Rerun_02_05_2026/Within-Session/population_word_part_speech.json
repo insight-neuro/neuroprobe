@@ -3,9 +3,9 @@
   "author": "Andrii Zahorodnii",
   "organization": "MIT",
   "organization_url": "https://mit.edu",
-  "description": "Neuroprobe Lite multiclass rerun of PopulationTransformer (off-the-shelf; per-window STFT z-scoring). Corrected electrode alignment and checkpoint selection with MNI152 positions.",
+  "description": "Neuroprobe Lite multiclass rerun of PopulationTransformer (off-the-shelf; per-window STFT z-scoring). Corrected electrode alignment and checkpoint selection. Uses native LPI coordinates in PopT’s L, I, P order.",
   "timestamp": 1777699971,
-  "rerun_timestamp": 1798691671,
+  "rerun_timestamp": 1798722909,
   "neuroprobe_version": "0.2.0.dev14",
   "source_commit": "b7470c2514bc87d65f2c140142ace99815b25135",
   "original_submission": "PopulationTransformer_offtheshelf_perwindow_STFT_zscoring_Andrii_Zahorodnii_02_05_2026",
@@ -19,20 +19,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.8850898171768707,
-              "train_accuracy": 0.5885416666666666,
-              "val_roc_auc": 0.5107209806510506,
-              "val_accuracy": 0.17365967365967366,
-              "test_roc_auc": 0.49993216123014306,
-              "test_accuracy": 0.17919799498746866
+              "train_roc_auc": 0.6886247076955782,
+              "train_accuracy": 0.2961309523809524,
+              "val_roc_auc": 0.4908145467586027,
+              "val_accuracy": 0.16083916083916083,
+              "test_roc_auc": 0.5015715981683533,
+              "test_accuracy": 0.16040100250626566
             },
             {
-              "train_roc_auc": 0.570379969680669,
-              "train_accuracy": 0.20687645687645687,
-              "val_roc_auc": 0.5127125850340136,
-              "val_accuracy": 0.19940476190476192,
-              "test_roc_auc": 0.501828231292517,
-              "test_accuracy": 0.19940476190476192
+              "train_roc_auc": 0.7992375340277439,
+              "train_accuracy": 0.47202797202797203,
+              "val_roc_auc": 0.5091863307823128,
+              "val_accuracy": 0.17857142857142858,
+              "test_roc_auc": 0.5068877551020409,
+              "test_accuracy": 0.17410714285714285
             }
           ]
         }
@@ -45,20 +45,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.9703938248267171,
-              "train_accuracy": 0.8144927536231884,
-              "val_roc_auc": 0.5289600550964187,
-              "val_accuracy": 0.17992424242424243,
-              "test_roc_auc": 0.47640174897119336,
-              "test_accuracy": 0.15046296296296297
+              "train_roc_auc": 0.9910964083175804,
+              "train_accuracy": 0.9311594202898551,
+              "val_roc_auc": 0.5335959022038568,
+              "val_accuracy": 0.1856060606060606,
+              "test_roc_auc": 0.5417116769547325,
+              "test_accuracy": 0.19907407407407407
             },
             {
-              "train_roc_auc": 0.9579016927083334,
-              "train_accuracy": 0.7458333333333333,
-              "val_roc_auc": 0.5131968473663976,
-              "val_accuracy": 0.18137254901960784,
-              "test_roc_auc": 0.5120075614366729,
-              "test_accuracy": 0.16666666666666666
+              "train_roc_auc": 0.9998580729166667,
+              "train_accuracy": 0.9958333333333333,
+              "val_roc_auc": 0.4885652953992053,
+              "val_accuracy": 0.1437908496732026,
+              "test_roc_auc": 0.49331821045998736,
+              "test_accuracy": 0.14782608695652175
             }
           ]
         }
@@ -71,19 +71,19 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.7249219091806314,
-              "train_accuracy": 0.35082872928176795,
-              "val_roc_auc": 0.5135294416501549,
-              "val_accuracy": 0.1831275720164609,
-              "test_roc_auc": 0.5065813307571548,
-              "test_accuracy": 0.1813186813186813
+              "train_roc_auc": 0.9981766938331145,
+              "train_accuracy": 0.9650092081031307,
+              "val_roc_auc": 0.5190113295737439,
+              "val_accuracy": 0.19547325102880658,
+              "test_roc_auc": 0.4985066215835447,
+              "test_accuracy": 0.17765567765567766
             },
             {
-              "train_roc_auc": 0.7025070487733031,
-              "train_accuracy": 0.34269662921348315,
-              "val_roc_auc": 0.5121268342047562,
-              "val_accuracy": 0.18398268398268397,
-              "test_roc_auc": 0.5019884877027735,
+              "train_roc_auc": 0.9964819256827843,
+              "train_accuracy": 0.9325842696629213,
+              "val_roc_auc": 0.5224040029234834,
+              "val_accuracy": 0.170995670995671,
+              "test_roc_auc": 0.5244817453608662,
               "test_accuracy": 0.17765567765567766
             }
           ]
@@ -97,20 +97,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.8229921926336773,
-              "train_accuracy": 0.48747591522157996,
-              "val_roc_auc": 0.5268749778580791,
-              "val_accuracy": 0.18900343642611683,
-              "test_roc_auc": 0.5035510204081631,
-              "test_accuracy": 0.18333333333333332
+              "train_roc_auc": 0.999998886253021,
+              "train_accuracy": 0.9980732177263969,
+              "val_roc_auc": 0.49365146845219116,
+              "val_accuracy": 0.16151202749140894,
+              "test_roc_auc": 0.5329319727891156,
+              "test_accuracy": 0.19285714285714287
             },
             {
-              "train_roc_auc": 0.650516765285996,
-              "train_accuracy": 0.26837606837606837,
-              "val_roc_auc": 0.5110674177206221,
-              "val_accuracy": 0.15292096219931273,
-              "test_roc_auc": 0.4982479338842975,
-              "test_accuracy": 0.15151515151515152
+              "train_roc_auc": 0.9534069690992767,
+              "train_accuracy": 0.7282051282051282,
+              "val_roc_auc": 0.5130265348779538,
+              "val_accuracy": 0.18384879725085912,
+              "test_roc_auc": 0.511724517906336,
+              "test_accuracy": 0.17272727272727273
             }
           ]
         }
@@ -123,20 +123,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.5572302720405601,
-              "train_accuracy": 0.16666666666666666,
-              "val_roc_auc": 0.5187221561632976,
-              "val_accuracy": 0.16666666666666666,
-              "test_roc_auc": 0.5030764962346413,
-              "test_accuracy": 0.16666666666666666
+              "train_roc_auc": 0.9534204839338223,
+              "train_accuracy": 0.7571592210767468,
+              "val_roc_auc": 0.528423305588585,
+              "val_accuracy": 0.19655172413793104,
+              "test_roc_auc": 0.5042393975426079,
+              "test_accuracy": 0.1724137931034483
             },
             {
-              "train_roc_auc": 0.61903378561897,
-              "train_accuracy": 0.24169530355097366,
-              "val_roc_auc": 0.5308648434403488,
-              "val_accuracy": 0.16436781609195403,
-              "test_roc_auc": 0.4999841458581054,
-              "test_accuracy": 0.1735632183908046
+              "train_roc_auc": 0.6441842522722531,
+              "train_accuracy": 0.24398625429553264,
+              "val_roc_auc": 0.5158684106222751,
+              "val_accuracy": 0.17471264367816092,
+              "test_roc_auc": 0.4876607213634561,
+              "test_accuracy": 0.15747126436781608
             }
           ]
         }
@@ -149,20 +149,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.8176419022572871,
-              "train_accuracy": 0.4893162393162393,
-              "val_roc_auc": 0.5114139136685946,
-              "val_accuracy": 0.17656765676567657,
-              "test_roc_auc": 0.5229912100120903,
-              "test_accuracy": 0.18976897689768976
+              "train_roc_auc": 0.8158503177733948,
+              "train_accuracy": 0.4722222222222222,
+              "val_roc_auc": 0.5048688037120544,
+              "val_accuracy": 0.1419141914191419,
+              "test_roc_auc": 0.5147926673855504,
+              "test_accuracy": 0.19636963696369636
             },
             {
-              "train_roc_auc": 0.6403099646517347,
-              "train_accuracy": 0.27257799671592775,
-              "val_roc_auc": 0.5078703703703703,
-              "val_accuracy": 0.19907407407407407,
-              "test_roc_auc": 0.4956768944221155,
-              "test_accuracy": 0.18646864686468648
+              "train_roc_auc": 0.9988141748970693,
+              "train_accuracy": 0.9712643678160919,
+              "val_roc_auc": 0.5107253086419753,
+              "val_accuracy": 0.18055555555555555,
+              "test_roc_auc": 0.4942129856550011,
+              "test_accuracy": 0.16006600660066006
             }
           ]
         }
@@ -175,20 +175,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.8956885251709358,
-              "train_accuracy": 0.6194158075601375,
-              "val_roc_auc": 0.49950222222222224,
-              "val_accuracy": 0.15555555555555556,
-              "test_roc_auc": 0.5122576678240741,
-              "test_accuracy": 0.1909722222222222
+              "train_roc_auc": 0.9384507740815531,
+              "train_accuracy": 0.7302405498281787,
+              "val_roc_auc": 0.5201777777777777,
+              "val_accuracy": 0.18666666666666668,
+              "test_roc_auc": 0.5168872974537037,
+              "test_accuracy": 0.17881944444444445
             },
             {
-              "train_roc_auc": 0.9992263374485596,
-              "train_accuracy": 0.9740740740740741,
-              "val_roc_auc": 0.49341091808624277,
-              "val_accuracy": 0.16666666666666666,
-              "test_roc_auc": 0.4802919190845644,
-              "test_accuracy": 0.13745704467353953
+              "train_roc_auc": 0.9998569958847737,
+              "train_accuracy": 0.9935185185185185,
+              "val_roc_auc": 0.5161185135211109,
+              "val_accuracy": 0.17965367965367965,
+              "test_roc_auc": 0.5204520494561945,
+              "test_accuracy": 0.19243986254295534
             }
           ]
         }
@@ -201,20 +201,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.5750962666666667,
-              "train_accuracy": 0.20666666666666667,
-              "val_roc_auc": 0.5004427489418578,
-              "val_accuracy": 0.1517412935323383,
-              "test_roc_auc": 0.5012930056710775,
-              "test_accuracy": 0.17971014492753623
+              "train_roc_auc": 0.9104090666666665,
+              "train_accuracy": 0.6106666666666667,
+              "val_roc_auc": 0.5029999257444123,
+              "val_accuracy": 0.15671641791044777,
+              "test_roc_auc": 0.49548078134845625,
+              "test_accuracy": 0.1753623188405797
             },
             {
-              "train_roc_auc": 0.8720051777430752,
-              "train_accuracy": 0.5774473358116481,
-              "val_roc_auc": 0.525218515117505,
-              "val_accuracy": 0.19528619528619529,
-              "test_roc_auc": 0.503267245860251,
-              "test_accuracy": 0.17786069651741293
+              "train_roc_auc": 0.6127810560937522,
+              "train_accuracy": 0.2224287484510533,
+              "val_roc_auc": 0.5052953780226508,
+              "val_accuracy": 0.1750841750841751,
+              "test_roc_auc": 0.5038761416796613,
+              "test_accuracy": 0.15796019900497513
             }
           ]
         }
@@ -227,20 +227,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.5727067858590869,
-              "train_accuracy": 0.21534936998854526,
-              "val_roc_auc": 0.5005009908838685,
-              "val_accuracy": 0.16666666666666666,
-              "test_roc_auc": 0.5137281910009183,
-              "test_accuracy": 0.15151515151515152
+              "train_roc_auc": 0.8537810528138937,
+              "train_accuracy": 0.5509736540664376,
+              "val_roc_auc": 0.5119254855330955,
+              "val_accuracy": 0.16896551724137931,
+              "test_roc_auc": 0.5008111417202327,
+              "test_accuracy": 0.16666666666666666
             },
             {
-              "train_roc_auc": 0.6100156272756975,
-              "train_accuracy": 0.2434135166093929,
-              "val_roc_auc": 0.4975330955212049,
-              "val_accuracy": 0.17126436781609194,
-              "test_roc_auc": 0.49895838287752664,
-              "test_accuracy": 0.1632183908045977
+              "train_roc_auc": 0.8157414296005007,
+              "train_accuracy": 0.4484536082474227,
+              "val_roc_auc": 0.5172033293697978,
+              "val_accuracy": 0.19080459770114944,
+              "test_roc_auc": 0.49082520808561236,
+              "test_accuracy": 0.1724137931034483
             }
           ]
         }
@@ -253,20 +253,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.6048982695141829,
-              "train_accuracy": 0.24440052700922266,
-              "val_roc_auc": 0.5032858097571843,
-              "val_accuracy": 0.16666666666666666,
-              "test_roc_auc": 0.5376171696387746,
-              "test_accuracy": 0.19290123456790123
+              "train_roc_auc": 0.6475782051482343,
+              "train_accuracy": 0.29314888010540185,
+              "val_roc_auc": 0.5078265389470558,
+              "val_accuracy": 0.16169154228855723,
+              "test_roc_auc": 0.5233796296296296,
+              "test_accuracy": 0.18518518518518517
             },
             {
-              "train_roc_auc": 0.9409497749708637,
-              "train_accuracy": 0.6957868649318464,
-              "val_roc_auc": 0.4970533111203665,
-              "val_accuracy": 0.1564625850340136,
-              "test_roc_auc": 0.49678658944085535,
-              "test_accuracy": 0.14925373134328357
+              "train_roc_auc": 0.9742586936793761,
+              "train_accuracy": 0.8339529120198265,
+              "val_roc_auc": 0.5021379980563654,
+              "val_accuracy": 0.16326530612244897,
+              "test_roc_auc": 0.4885367936437217,
+              "test_accuracy": 0.16169154228855723
             }
           ]
         }
@@ -279,20 +279,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.5793719116406398,
-              "train_accuracy": 0.2143845089903181,
-              "val_roc_auc": 0.4934398974420608,
-              "val_accuracy": 0.16279069767441862,
-              "test_roc_auc": 0.5046190815236739,
-              "test_accuracy": 0.17138364779874213
+              "train_roc_auc": 0.997634338251752,
+              "train_accuracy": 0.9536652835408023,
+              "val_roc_auc": 0.49494221100494756,
+              "val_accuracy": 0.17183462532299743,
+              "test_roc_auc": 0.5116055535777857,
+              "test_accuracy": 0.1619496855345912
             },
             {
-              "train_roc_auc": 0.8958561184223705,
-              "train_accuracy": 0.624031007751938,
-              "val_roc_auc": 0.5024870562130178,
-              "val_accuracy": 0.1794871794871795,
-              "test_roc_auc": 0.49784067463894405,
-              "test_accuracy": 0.15503875968992248
+              "train_roc_auc": 0.9865603028664142,
+              "train_accuracy": 0.8856589147286822,
+              "val_roc_auc": 0.4997657790927022,
+              "val_accuracy": 0.1762820512820513,
+              "test_roc_auc": 0.5180077319071369,
+              "test_accuracy": 0.19509043927648578
             }
           ]
         }
@@ -305,20 +305,20 @@
           "time_bin_end": 1.0,
           "folds": [
             {
-              "train_roc_auc": 0.9182425809803852,
-              "train_accuracy": 0.6626575028636884,
-              "val_roc_auc": 0.4971316950220542,
-              "val_accuracy": 0.1492753623188406,
-              "test_roc_auc": 0.5148585017835909,
-              "test_accuracy": 0.19655172413793104
+              "train_roc_auc": 0.801911487425357,
+              "train_accuracy": 0.44673539518900346,
+              "val_roc_auc": 0.5004587271581601,
+              "val_accuracy": 0.1608695652173913,
+              "test_roc_auc": 0.5087308759413397,
+              "test_accuracy": 0.17701149425287357
             },
             {
-              "train_roc_auc": 0.5955672858531823,
-              "train_accuracy": 0.23711340206185566,
-              "val_roc_auc": 0.5330753555324316,
-              "val_accuracy": 0.2110215053763441,
-              "test_roc_auc": 0.4832041220768926,
-              "test_accuracy": 0.15632183908045977
+              "train_roc_auc": 0.6044100801832761,
+              "train_accuracy": 0.23825887743413515,
+              "val_roc_auc": 0.5369667013527576,
+              "val_accuracy": 0.17876344086021506,
+              "test_roc_auc": 0.48546809353943726,
+              "test_accuracy": 0.15747126436781608
             }
           ]
         }
