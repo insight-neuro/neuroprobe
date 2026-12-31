@@ -39,7 +39,7 @@ COLORS = {
     "Linear (raw voltage)": "#CED5DB",
     "BrainBERT (frozen; off-the-shelf; per-window STFT z-scoring)": "#8453B8",
     "BrainBERT (untrained; frozen; off-the-shelf; per-window STFT z-scoring)": "#C9ABEE",
-    "GLIS-GNN (ST-GCN, Functional Graph)": "#00827E",
+    "GNN (ST-GCN)": "#00827E",
     "PopulationTransformer (off-the-shelf; per-window STFT z-scoring)": "#CC8455"
 }
 
