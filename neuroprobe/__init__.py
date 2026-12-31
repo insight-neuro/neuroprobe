@@ -14,6 +14,7 @@ from .braintreebank_subject import BrainTreebankSubject
 from .datasets import BrainTreebankSubjectTrialBenchmarkDataset
 from . import config
 from . import train_test_splits
+from .train_test_splits import get_within_session_matched_test_sets
 from .train_test_splits import generate_splits_cross_session, generate_splits_cross_subject, generate_splits_within_session, generate_splits_CrossSession, generate_splits_CrossSubject, generate_splits_WithinSession
 
 # Make key classes available at package level
@@ -22,6 +23,7 @@ __all__ = [
     "BrainTreebankSubjectTrialBenchmarkDataset", 
     "config",
     "train_test_splits",
+    "get_within_session_matched_test_sets",
     "generate_splits_cross_session",
     "generate_splits_cross_subject",
     "generate_splits_within_session",

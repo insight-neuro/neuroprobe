@@ -258,6 +258,23 @@ def generate_splits_within_session(
     return cast(List[Fold], folds)
 
 
+def get_within_session_matched_test_sets(transfer_fold: Fold) -> Tuple[Subset, Subset]:
+    """Return the two within-session test sets for a transfer target, in fold order.
+
+    Score the same fitted transfer model on each set and average the two AUROCs.
+    For leaderboard scores, keep using transfer_fold["test_dataset"].
+    """
+    split = transfer_fold["temporal_split"]
+    if "sources" not in split:
+        raise ValueError("Expected a cross-session or cross-subject fold")
+    # Balancing can omit matched examples from the standard transfer test set.
+    target = cast(BrainTreebankSubjectTrialBenchmarkDataset, transfer_fold["test_dataset"].dataset)
+    first, second = _select_folds(
+        target, split["recording_bounds_samples"][1], max_samples=split["max_samples"]
+    )
+    return first["test_dataset"], second["test_dataset"]
+
+
 def _recording_folds(
     test_subject: BrainTreebankSubject,
     test_trial_id: int,
@@ -288,7 +305,25 @@ def _recording_folds(
         end_neural_data_after_word_onset=end_neural_data_after_word_onset,
         lite=lite, nano=nano, defer_selection=True,
     )
-    budget = NEUROPROBE_NANO_MAX_SAMPLES if nano else NEUROPROBE_LITE_MAX_SAMPLES if lite else None
+    recording_n_samples = test_subject.get_trial_n_samples(test_trial_id)
+    if dataset.cache_window_to is not None:
+        # The full candidate pool can include edge-crossing targets which the
+        # selector drops; never extend the waveform cache beyond the recording.
+        dataset.cache_window_to = min(dataset.cache_window_to, recording_n_samples)
+    return _select_folds(
+        dataset, recording_n_samples, max_samples=max_samples, source=source, target_only=target_only
+    )
+
+
+def _select_folds(
+    dataset: BrainTreebankSubjectTrialBenchmarkDataset,
+    recording_n_samples: int,
+    *,
+    max_samples: Optional[int],
+    source: bool = False,
+    target_only: bool = False,
+) -> List[Dict[str, Any]]:
+    budget = NEUROPROBE_NANO_MAX_SAMPLES if dataset.nano else NEUROPROBE_LITE_MAX_SAMPLES if dataset.lite else None
     if budget is not None and not (source or target_only):
         # Retain the historical tier's attainable total cap, without discarding
         # candidates before they have been assigned to a temporal block.
@@ -301,11 +336,6 @@ def _recording_folds(
     if radius:
         onsets = starts + dataset.start_neural_data_before_word_onset
         label_bounds = (onsets - radius, onsets + radius)
-    recording_n_samples = test_subject.get_trial_n_samples(test_trial_id)
-    if dataset.cache_window_to is not None:
-        # The full candidate pool can include edge-crossing targets which the
-        # selector drops; never extend the waveform cache beyond the recording.
-        dataset.cache_window_to = min(dataset.cache_window_to, recording_n_samples)
     # A missing class has no balanced budget; pass uncapped and let the selector
     # retain empty splits with explicit class counts rather than raising here.
     folds = temporal_fold_indices(
@@ -318,7 +348,7 @@ def _recording_folds(
     result = []
     for fold in folds:
         if source or target_only:
-            fold["temporal_split"].update(subject_id=test_subject.subject_id, trial_id=test_trial_id)
+            fold["temporal_split"].update(subject_id=dataset.subject_id, trial_id=dataset.trial_id)
         output: Dict[str, Any] = {"temporal_split": fold["temporal_split"]}
         for split, indices in fold["indices"].items():
             # PyTorch subsets accept NumPy indices and carry extra benchmark metadata.
