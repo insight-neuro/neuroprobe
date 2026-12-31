@@ -24,9 +24,9 @@ parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper
 args = parser.parse_args()
 if args.paper_v02:
     if TYPE_CHECKING:
-        from analyses.leaderboard_v02 import GLOBAL_Z, paper_models, plot_tasks
+        from analyses.leaderboard_v02 import paper_models, plot_tasks
     else:
-        from leaderboard_v02 import GLOBAL_Z, paper_models, plot_tasks
+        from leaderboard_v02 import paper_models, plot_tasks
     plt.rcParams['pdf.fonttype'] = 42
 split_type = args.split_type
 leaderboard_dir = args.leaderboard_dir or ('leaderboard/v0.2' if args.paper_v02 else 'leaderboard/v0.1')
@@ -86,8 +86,6 @@ model_display_name_aliases = {
 }
 
 def get_display_name(model_name: str) -> str:
-    if args.paper_v02 and model_name == GLOBAL_Z:
-        return 'Population Transformer (global z-scoring, unranked)'
     return model_display_name_aliases.get(model_name, model_name)
 
 ### DISCOVER MODELS FROM LEADERBOARD ###
@@ -216,8 +214,6 @@ for model in models:
 
 # Models without any overall mean (all NaN) sink to the bottom.
 def _sort_key(model: Dict[str, Any]) -> Tuple[int, float]:
-    if args.paper_v02 and model['name'] == GLOBAL_Z:
-        return (2, 0.0)
     mean = performance_data['Overall'][model['name']].get('mean')
     if mean is None or (isinstance(mean, float) and np.isnan(mean)):
         return (1, 0.0)
@@ -418,7 +414,7 @@ for chunk in range(n_chunks):
     best_by_task = {}
     for task in chunk_tasks:
         candidates = [(m['name'], performance_data[task][m['name']].get('mean', np.nan)) for m in models]
-        candidates = [(name, mean) for name, mean in candidates if not np.isnan(mean) and (not args.paper_v02 or name != GLOBAL_Z)]
+        candidates = [(name, mean) for name, mean in candidates if not np.isnan(mean)]
         if candidates:
             best_by_task[task] = max(candidates, key=lambda kv: kv[1])[0]
 

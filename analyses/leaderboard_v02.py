@@ -27,12 +27,11 @@ from matplotlib.patches import FancyBboxPatch, Patch, Rectangle
 
 # The paper compares a fixed set of reruns. The six-band Ridge rerun is an
 # independent implementation whose equivalence to the submission is unverified.
-GLOBAL_Z = "Population Transformer (global z-scoring)"
 COLORS = {
-    GLOBAL_Z: "#77502B",
     "MAPA+DIVER-1 ensemble": "#433057",
     "MAPA": "#F6AF38",
     "DIVER-1_0.1s_tiny_frozen": "#3089CD",
+    "Population Transformer (global z-scoring)": "#77502B",
     "DIVER-1_0.1s_tiny": "#164996",
     "Linear (Laplacian re-referencing + spectrogram)": "#96A3B2",
     "MLP_Laplacian_rereferencing_spectrogram": "#C13C70",

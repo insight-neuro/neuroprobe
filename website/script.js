@@ -26,7 +26,7 @@ function color(relative, overall = false) {
 }
 
 function shadeSplit(body) {
-    const rows = [...body.querySelectorAll('tr.data:not(.reference)')];
+    const rows = [...body.querySelectorAll('tr.data')];
     const columns = rows.map(row => [...row.querySelectorAll('.total, .heat')]);
     if (!rows.length) return;
 
@@ -81,8 +81,6 @@ function sortRows() {
         return {row, value: numeric ? Number(text) : text};
     });
     values.sort((a, b) => {
-        const reference = Number(a.row.classList.contains('reference')) - Number(b.row.classList.contains('reference'));
-        if (reference) return reference;
         // Keep unreported scores last, regardless of sort direction.
         const missing = Number(Number.isNaN(a.value)) - Number(Number.isNaN(b.value));
         if (missing) return missing;
@@ -202,6 +200,7 @@ function showVersion() {
     vision.span = visual;
     table.querySelector('th[scope=colgroup]:last-child').colSpan = visual;
     table.style.setProperty('--tasks', count);
+    document.querySelector('#v02-note').hidden = release.value !== 'v0.2';
     dataLink.href = dataRoot + '/' + release.value;
     sortHeader = table.querySelector('th.total');
     ascending = false;
