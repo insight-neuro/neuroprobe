@@ -299,14 +299,14 @@ def laplacian_rereference_neural_data(
     original_electrode_indices = []
     for original_electrode_index, electrode_label in enumerate(electrode_labels):
         if electrode_label in laplacian_electrodes:
-            rereferenced_data[:, electrode_i] = electrode_data[:, electrode_i] - electrode_data[:, laplacian_neighbor_indices[electrode_label]].mean(1)
+            rereferenced_data[:, electrode_i] = electrode_data[:, original_electrode_index] - electrode_data[:, laplacian_neighbor_indices[electrode_label]].mean(1)
             original_electrode_indices.append(original_electrode_index)
             electrode_i += 1
         else:
             if remove_non_laplacian: 
                 continue # just skip the non-laplacian electrodes
             else:
-                rereferenced_data[:, electrode_i] = electrode_data[:, electrode_i]
+                rereferenced_data[:, electrode_i] = electrode_data[:, original_electrode_index]
                 original_electrode_indices.append(original_electrode_index)
                 electrode_i += 1
                 
