@@ -95,8 +95,6 @@ class TestSubmissionFormat:
                 metadata = json.load(f)
             
             check_version(metadata, submission_dir)
-            if metadata.get('ranked') is False:
-                assert metadata.get('reference_reason', '').strip(), submission_dir.name
 
             # Check required fields
             for field, expected_type in required_fields.items():
@@ -111,6 +109,9 @@ class TestSubmissionFormat:
                     assert isinstance(metadata[field], expected_type), \
                         f"Optional field '{field}' has wrong type in metadata.json in {submission_dir.name}. Expected {expected_type}, got {type(metadata[field])}"
     
+            if metadata.get('ranked') is False:
+                assert metadata.get('reference_reason', '').strip(), submission_dir.name
+
     def test_split_directories_exist(self, submission_dirs):
         """Test that at least one valid split directory exists."""
         valid_splits = set(SPLITS)

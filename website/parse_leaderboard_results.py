@@ -252,7 +252,7 @@ class LeaderboardParser:
             package = meta.get("neuroprobe_version")
             tooltip = f' title="Neuroprobe {escape(package)}"' if package != "0.1.*" else ""
             if reference:
-                model += ' <span class="reference-reason">Unranked · ' + escape(meta["reference_reason"]) + '</span>'
+                model += ' <span class="reference-reason">Unranked · ' + escape(meta.get("reference_reason") or "Reference only") + '</span>'
             yield '<tr class="data reference">' if reference else '<tr class="data">'
             yield f'    <td class="rank">{badge}</td>'
             yield f'    <td class="model"{tooltip}>{model}</td>'
