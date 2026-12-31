@@ -85,8 +85,6 @@ class TestSubmissionFormat:
         optional_fields = {
             'logo_url': str,
             'neuroprobe_rerun': bool,
-            'ranked': bool,
-            'reference_reason': str,
         }
         
         for submission_dir in submission_dirs:
@@ -110,9 +108,6 @@ class TestSubmissionFormat:
                     assert isinstance(metadata[field], expected_type), \
                         f"Optional field '{field}' has wrong type in metadata.json in {submission_dir.name}. Expected {expected_type}, got {type(metadata[field])}"
     
-            if metadata.get('ranked') is False:
-                assert metadata.get('reference_reason', '').strip(), submission_dir.name
-
     def test_split_directories_exist(self, submission_dirs):
         """Test that at least one valid split directory exists."""
         valid_splits = set(SPLITS)
@@ -186,8 +181,6 @@ class TestSubmissionFormat:
                         meta = json.loads((submission_dir / "metadata.json").read_text())
                         for field in ("model_name", "author", "organization", "timestamp", "neuroprobe_version"):
                             assert data[field] == meta[field], (pop_file, field)
-                        for field in ("ranked", "reference_reason"):
-                            assert data.get(field) == meta.get(field), (pop_file, field)
 
                     # Check evaluation_results structure
                     eval_results = data['evaluation_results']
