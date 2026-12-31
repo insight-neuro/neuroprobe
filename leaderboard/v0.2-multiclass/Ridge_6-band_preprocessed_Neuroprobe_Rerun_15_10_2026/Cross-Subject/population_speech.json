@@ -1,0 +1,233 @@
+{
+  "model_name": "Ridge Regression on 6-band Preprocessed Data",
+  "author": "Evan Chen",
+  "organization": "Purdue",
+  "organization_url": "https://purdue.edu",
+  "neuroprobe_rerun": true,
+  "description": "Neuroprobe Lite multiclass rerun of Ridge Regression on 6-band Preprocessed Data. Independent implementation. Equivalence to the original submission is unverified.",
+  "timestamp": 1792032468,
+  "rerun_timestamp": 1798608100,
+  "neuroprobe_version": "0.2.0.dev14",
+  "source_commit": "b7470c2514bc87d65f2c140142ace99815b25135",
+  "original_submission": "Ridge_6-band_preprocessed_Evan_Chen_16_10_2026",
+  "binary_tasks": false,
+  "metric": "macro_ovr_auroc",
+  "evaluation_results": {
+    "btbank1_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.9057459591836734,
+              "train_accuracy": 0.834,
+              "val_roc_auc": 0.9056408163265306,
+              "val_accuracy": 0.8371428571428572,
+              "test_roc_auc": 0.8824480000000001,
+              "test_accuracy": 0.8037142857142857
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_2": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.8812586272765126,
+              "train_accuracy": 0.8065779169929522,
+              "val_roc_auc": 0.8828326530612245,
+              "val_accuracy": 0.8,
+              "test_roc_auc": 0.7515412244897959,
+              "test_accuracy": 0.6825714285714286
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.9353789387755103,
+              "train_accuracy": 0.864,
+              "val_roc_auc": 0.9048,
+              "val_accuracy": 0.8185714285714286,
+              "test_roc_auc": 0.7639761632653062,
+              "test_accuracy": 0.6882857142857143
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_4": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.7370258871769826,
+              "train_accuracy": 0.6730462519936204,
+              "val_roc_auc": 0.6300979591836735,
+              "val_accuracy": 0.6,
+              "test_roc_auc": 0.6581828571428572,
+              "test_accuracy": 0.6125714285714285
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.7966208668691201,
+              "train_accuracy": 0.7152073732718894,
+              "val_roc_auc": 0.5768734693877551,
+              "val_accuracy": 0.5485714285714286,
+              "test_roc_auc": 0.5102824489795919,
+              "test_accuracy": 0.5097142857142857
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.8536855431107393,
+              "train_accuracy": 0.7669773635153129,
+              "val_roc_auc": 0.7844734693877551,
+              "val_accuracy": 0.7057142857142857,
+              "test_roc_auc": 0.4279621224489796,
+              "test_accuracy": 0.4642857142857143
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.9319092244897959,
+              "train_accuracy": 0.8857142857142857,
+              "val_roc_auc": 0.9626448979591835,
+              "val_accuracy": 0.93,
+              "test_roc_auc": 0.49950987755102044,
+              "test_accuracy": 0.5068571428571429
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.9549303351396647,
+              "train_accuracy": 0.9027315123251166,
+              "val_roc_auc": 0.9502693877551021,
+              "val_accuracy": 0.8971428571428571,
+              "test_roc_auc": 0.5032664868742693,
+              "test_accuracy": 0.5022551546391752
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.964736,
+              "train_accuracy": 0.9074285714285715,
+              "val_roc_auc": 0.9548326530612246,
+              "val_accuracy": 0.8942857142857142,
+              "test_roc_auc": 0.5033492244897959,
+              "test_accuracy": 0.49228571428571427
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.725356081632653,
+              "train_accuracy": 0.6614285714285715,
+              "val_roc_auc": 0.689404081632653,
+              "val_accuracy": 0.6385714285714286,
+              "test_roc_auc": 0.4809223177949047,
+              "test_accuracy": 0.48359073359073357
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.9859983673469388,
+              "train_accuracy": 0.9417142857142857,
+              "val_roc_auc": 0.966930612244898,
+              "val_accuracy": 0.9157142857142857,
+              "test_roc_auc": 0.5986209565146028,
+              "test_accuracy": 0.5728214503351615
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "train_roc_auc": 0.7654940595263842,
+              "train_accuracy": 0.6920955882352942,
+              "val_roc_auc": 0.5246285714285714,
+              "val_accuracy": 0.5328571428571428,
+              "test_roc_auc": 0.4708460408163265,
+              "test_accuracy": 0.4805714285714286
+            }
+          ]
+        }
+      }
+    }
+  }
+}
