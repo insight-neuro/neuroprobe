@@ -200,7 +200,6 @@ function showVersion() {
     vision.span = visual;
     table.querySelector('th[scope=colgroup]:last-child').colSpan = visual;
     table.style.setProperty('--tasks', count);
-    document.querySelector('#v02-note').hidden = release.value !== 'v0.2';
     dataLink.href = dataRoot + '/' + release.value;
     sortHeader = table.querySelector('th.total');
     ascending = false;
