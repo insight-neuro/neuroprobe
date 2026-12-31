@@ -2,7 +2,8 @@
 
     python analyses/leaderboard_v02.py
 
-The outputs go to analyses/figures/v0.2, separate from the historical figures.
+The outputs go to analyses/figures/v0.2. Each split JSON includes full and
+held-out target means. Rank correlations use the unrounded scores.
 """
 from __future__ import annotations
 
@@ -25,12 +26,22 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, Patch, Rectangle
 
+# BrainBERT Table 4 and PopT Table 6. Match subject/movie pairs to Lite IDs,
+# since the published subject numbering varies. Only filter test recordings.
+HELD_OUT_TARGETS = {"btbank1_1", "btbank3_0", "btbank4_0", "btbank7_0", "btbank10_0"}
+V02_MARKED_MODELS = {
+    "Population Transformer (global z-scoring)",
+    "PopulationTransformer (off-the-shelf; per-window STFT z-scoring)",
+    "BrainBERT (frozen; off-the-shelf; per-window STFT z-scoring)",
+}
+
 # The paper compares a fixed set of reruns. The six-band Ridge rerun is an
 # independent implementation whose equivalence to the submission is unverified.
 COLORS = {
     "MAPA+DIVER-1 ensemble": "#433057",
     "MAPA": "#F6AF38",
     "DIVER-1_0.1s_tiny_frozen": "#3089CD",
+    "Population Transformer (global z-scoring)": "#77502B",
     "DIVER-1_0.1s_tiny": "#164996",
     "Linear (Laplacian re-referencing + spectrogram)": "#96A3B2",
     "MLP_Laplacian_rereferencing_spectrogram": "#C13C70",
@@ -54,7 +65,7 @@ def plot_tasks(
     names = [m['name'] for m in models]
     colors = [COLORS[name] for name in names]
     labels = {'Overall': 'Task Mean', **tasks}
-    width, height = 842.4, 704  # points
+    width, height = 842.4, 726  # points
     panel = (width - 49 - 5 - 4 * 32) / 5
     fig = plt.figure(figsize=(width / 72, height / 72))
     for i, (task, title) in enumerate(labels.items()):

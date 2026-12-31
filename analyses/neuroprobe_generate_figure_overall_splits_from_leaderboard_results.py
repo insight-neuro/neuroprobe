@@ -22,9 +22,9 @@ parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper
 args = parser.parse_args()
 if args.paper_v02:
     if TYPE_CHECKING:
-        from analyses.leaderboard_v02 import COLORS, paper_models, split_diagram
+        from analyses.leaderboard_v02 import V02_MARKED_MODELS, COLORS, paper_models, split_diagram
     else:
-        from leaderboard_v02 import COLORS, paper_models, split_diagram
+        from leaderboard_v02 import V02_MARKED_MODELS, COLORS, paper_models, split_diagram
     plt.rcParams['pdf.fonttype'] = 42
 default_dir = 'analyses/figures/v0.2' if args.paper_v02 else 'analyses/figures'
 input_dir = args.input_dir or default_dir
@@ -65,7 +65,8 @@ model_display_name_aliases = {
 }
 
 def get_display_name(model_name: str) -> str:
-    return model_display_name_aliases.get(model_name, model_name)
+    label = model_display_name_aliases.get(model_name, model_name)
+    return label + '*' if args.paper_v02 and model_name in V02_MARKED_MODELS else label
 
 ### COLLECT MODELS (UNION ACROSS SPLITS) ###
 

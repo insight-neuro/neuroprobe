@@ -16,6 +16,12 @@ from urllib.parse import urlsplit
 
 WEBSITE = Path(__file__).resolve().parent
 SPLITS = ("Within-Session", "Cross-Session", "Cross-Subject")
+V02_MARKED_MODELS = {
+    "Population Transformer (global z-scoring)",
+    "PopulationTransformer (off-the-shelf; per-window STFT z-scoring)",
+    "BrainBERT (frozen; off-the-shelf; per-window STFT z-scoring)",
+}
+
 # Each column is (submission key, full label, line-broken heading, compact heading).
 COMMON_GROUPS = (
     (
@@ -248,6 +254,8 @@ class LeaderboardParser:
                 medal = ("gold", "silver", "bronze")[rank - 1]
                 badge = f'<span class="rank-badge {medal}">{rank}</span>'
             model = escape(meta["model_name"]).replace("_", "_<wbr>")
+            if version == "v0.2" and meta["model_name"] in V02_MARKED_MODELS:
+                model += "<sup>*</sup>"
             package = meta.get("neuroprobe_version")
             tooltip = f' title="Neuroprobe {escape(package)}"' if package != "0.1.*" else ""
             yield '<tr class="data">'
