@@ -98,6 +98,7 @@ function filterRows() {
         row.hidden = !text.toLowerCase().includes(query);
         if (!row.hidden) matches++;
     }
+    document.querySelector('#pretraining-note').hidden = !activeBody.querySelector('tr.data:not([hidden]) .model sup');
     viewport.hidden = jump.hidden = !matches;
     const empty = document.querySelector('#noresults');
     empty.hidden = Boolean(matches);
