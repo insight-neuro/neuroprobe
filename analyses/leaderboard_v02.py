@@ -2,7 +2,8 @@
 
     python analyses/leaderboard_v02.py
 
-The outputs go to analyses/figures/v0.2, separate from the historical figures.
+The outputs go to analyses/figures/v0.2. Each split JSON includes full and
+held-out target means. Rank correlations use the unrounded scores.
 """
 from __future__ import annotations
 
@@ -24,6 +25,15 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import FancyBboxPatch, Patch, Rectangle
+
+# BrainBERT Table 4 and PopT Table 6. Match subject/movie pairs to Lite IDs,
+# since the published subject numbering varies. Only filter test recordings.
+HELD_OUT_TARGETS = {"btbank1_1", "btbank3_0", "btbank4_0", "btbank7_0", "btbank10_0"}
+V02_MARKED_MODELS = {
+    "Population Transformer (global z-scoring)",
+    "PopulationTransformer (off-the-shelf; per-window STFT z-scoring)",
+    "BrainBERT (frozen; off-the-shelf; per-window STFT z-scoring)",
+}
 
 # The paper compares a fixed set of reruns. The six-band Ridge rerun is an
 # independent implementation whose equivalence to the submission is unverified.

@@ -24,9 +24,9 @@ parser.add_argument('--paper-v02', action='store_true', help='Use the v0.2 paper
 args = parser.parse_args()
 if args.paper_v02:
     if TYPE_CHECKING:
-        from analyses.leaderboard_v02 import paper_models, plot_tasks
+        from analyses.leaderboard_v02 import HELD_OUT_TARGETS, V02_MARKED_MODELS, paper_models, plot_tasks
     else:
-        from leaderboard_v02 import paper_models, plot_tasks
+        from leaderboard_v02 import HELD_OUT_TARGETS, V02_MARKED_MODELS, paper_models, plot_tasks
     plt.rcParams['pdf.fonttype'] = 42
 split_type = args.split_type
 leaderboard_dir = args.leaderboard_dir or ('leaderboard/v0.2' if args.paper_v02 else 'leaderboard/v0.1')
@@ -86,7 +86,8 @@ model_display_name_aliases = {
 }
 
 def get_display_name(model_name: str) -> str:
-    return model_display_name_aliases.get(model_name, model_name)
+    label = model_display_name_aliases.get(model_name, model_name)
+    return label + '*' if args.paper_v02 and model_name in V02_MARKED_MODELS else label
 
 ### DISCOVER MODELS FROM LEADERBOARD ###
 
@@ -164,6 +165,7 @@ def parse_results_leaderboard(model: Dict[str, Any]) -> None:
 
         evaluation_results = data.get('evaluation_results', {})
         subject_trial_means = []
+        held_out_means = []
         for subject_trial_key, entry in evaluation_results.items():
             try:
                 block = _extract_population_block(entry)
@@ -174,17 +176,23 @@ def parse_results_leaderboard(model: Dict[str, Any]) -> None:
                 value = np.nanmean(scores)
                 if not np.isnan(value):
                     subject_trial_means.append(value)
+                    if args.paper_v02 and subject_trial_key in HELD_OUT_TARGETS:
+                        held_out_means.append(value)
             except (KeyError, TypeError) as e:
                 print(f"Warning: Could not parse {subject_trial_key} in {filename}: {e}")
                 continue
 
         if args.paper_v02 and len(subject_trial_means) != 12:
             raise ValueError(f'Expected 12 recording scores in {filename}')
+        if args.paper_v02 and len(held_out_means) != len(HELD_OUT_TARGETS):
+            raise ValueError(f'Missing held-out target in {filename}')
         if subject_trial_means:
             performance_data[task][model['name']] = {
                 'mean': float(np.mean(subject_trial_means)),
                 'sem': float(np.std(subject_trial_means) / np.sqrt(len(subject_trial_means))),
             }
+            if args.paper_v02:
+                performance_data[task][model['name']]['held_out_mean'] = float(np.mean(held_out_means))
         else:
             performance_data[task][model['name']] = {'mean': np.nan, 'sem': np.nan}
 
@@ -209,6 +217,16 @@ for model in models:
     else:
         overall_sem = np.nan
     performance_data['Overall'][model['name']] = {'mean': overall_mean, 'sem': overall_sem}
+
+if args.paper_v02:
+    import pandas as pd
+
+    overall = performance_data['Overall']
+    for name, scores in overall.items():
+        scores['held_out_mean'] = float(np.mean([performance_data[t][name]['held_out_mean']
+                                                 for t in task_name_mapping]))
+    ranks = pd.DataFrame.from_dict(overall, orient='index')[['mean', 'held_out_mean']].rank()
+    print(f'{split_type} full vs held-out targets, Spearman rho = {ranks.corr().iloc[0, 1]:.6f}')
 
 ### SORT MODELS BY OVERALL PERFORMANCE (DESCENDING) ###
 
