@@ -1,0 +1,167 @@
+{
+  "neuroprobe_version": "0.1.8",
+  "model_name": "Gated Ridge",
+  "description": "No pretraining; trained only on the official training splits. Kernel ridge regression whose features are weighted by closed-form relevance gates: for every task, contact and frequency band, the squared correlation with the training labels beyond chance, 30% shared over the 15 tasks. Two feature sets with equal weight: six band streams of adjacent bipolar pairs, and log amplitudes of 16 oscillators (2-150 Hz) plus the slow waveform after Laplacian re-referencing. The penalty is chosen on the official validation split. Cross-Subject: contacts are matched by the correlation of their mean response over all windows (no labels), within a Gaussian of 20 mm in MNI space; gates are also weighted by the strength of the target contact's mean response. Disclosures: the target session is scaled by its own mean and spread in Cross-Session and Cross-Subject, and the Cross-Subject mean responses use its windows, unlabelled test windows included (without any test window: 0.6255 instead of 0.6278). Filters run over the continuous recording and so use signal outside the 1 s window. The Cross-Subject sessions were scored once before with matching by position (0.5921); the present matching was chosen on development sessions only. Within-Session, the shared 30% of the gates uses labels of the other tasks' official training windows; those overlapping a validation or test window of the scored task are removed, but some lie within its held-out time span. Band amplitudes and the waveform are normalised by median or spread over the continuous recording, test period included, without labels. Scaling and mean responses use the windows the benchmark selected, and that selection depends on the labels.",
+  "author": "Felix Prattes",
+  "organization": "Independent",
+  "organization_url": "https://github.com/Lexi4eg",
+  "timestamp": 1798837945,
+  "evaluation_results": {
+    "btbank1_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6316584489795919
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_2": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6157622857142857
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5926184489795918
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_4": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.630138775510204
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5476532244897959
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.532933224489796
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5226528723289164
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5083206530612245
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5626893061224489
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5315578775510205
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.501632
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.5128555102040816
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "neuroprobe_version": "0.1.8",
+  "model_name": "Gated Ridge",
+  "description": "No pretraining; trained only on the official training splits. Kernel ridge regression whose features are weighted by closed-form relevance gates: for every task, contact and frequency band, the squared correlation with the training labels beyond chance, 30% shared over the 15 tasks. Two feature sets with equal weight: six band streams of adjacent bipolar pairs, and log amplitudes of 16 oscillators (2-150 Hz) plus the slow waveform after Laplacian re-referencing. The penalty is chosen on the official validation split. Cross-Subject: contacts are matched by the correlation of their mean response over all windows (no labels), within a Gaussian of 20 mm in MNI space; gates are also weighted by the strength of the target contact's mean response. Disclosures: the target session is scaled by its own mean and spread in Cross-Session and Cross-Subject, and the Cross-Subject mean responses use its windows, unlabelled test windows included (without any test window: 0.6255 instead of 0.6278). Filters run over the continuous recording and so use signal outside the 1 s window. The Cross-Subject sessions were scored once before with matching by position (0.5921); the present matching was chosen on development sessions only. Within-Session, the shared 30% of the gates uses labels of the other tasks' official training windows; those overlapping a validation or test window of the scored task are removed, but some lie within its held-out time span. Band amplitudes and the waveform are normalised by median or spread over the continuous recording, test period included, without labels. Scaling and mean responses use the windows the benchmark selected, and that selection depends on the labels.",
+  "author": "Felix Prattes",
+  "organization": "Independent",
+  "organization_url": "https://github.com/Lexi4eg",
+  "timestamp": 1798837945,
+  "evaluation_results": {
+    "btbank1_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6432818197966625
+            },
+            {
+              "test_roc_auc": 0.6300324963689748
+            }
+          ]
+        }
+      }
+    },
+    "btbank1_2": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6815564820329562
+            },
+            {
+              "test_roc_auc": 0.7173599573681075
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6252259594788042
+            },
+            {
+              "test_roc_auc": 0.5753163432703259
+            }
+          ]
+        }
+      }
+    },
+    "btbank2_4": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6419286751721471
+            },
+            {
+              "test_roc_auc": 0.7782096694983438
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.716722568780498
+            },
+            {
+              "test_roc_auc": 0.6605696791114176
+            }
+          ]
+        }
+      }
+    },
+    "btbank3_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.807984075734303
+            },
+            {
+              "test_roc_auc": 0.7850433110769778
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.7596825396825397
+            },
+            {
+              "test_roc_auc": 0.6517120181405895
+            }
+          ]
+        }
+      }
+    },
+    "btbank4_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6538927724313762
+            },
+            {
+              "test_roc_auc": 0.6010365401293586
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.627932248727835
+            },
+            {
+              "test_roc_auc": 0.6049758105806505
+            }
+          ]
+        }
+      }
+    },
+    "btbank7_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6498228895645904
+            },
+            {
+              "test_roc_auc": 0.6300899658317921
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_0": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6627326207119943
+            },
+            {
+              "test_roc_auc": 0.5582322393237411
+            }
+          ]
+        }
+      }
+    },
+    "btbank10_1": {
+      "population": {
+        "one_second_after_onset": {
+          "time_bin_start": 0.0,
+          "time_bin_end": 1.0,
+          "folds": [
+            {
+              "test_roc_auc": 0.6340344607797038
+            },
+            {
+              "test_roc_auc": 0.6444834540192053
+            }
+          ]
+        }
+      }
+    }
+  }
+}
